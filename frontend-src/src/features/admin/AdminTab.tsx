@@ -59,10 +59,10 @@ export function AdminTab() {
   const currentUserId = useAuthStore((s) => s.userId)
   const queryClient = useQueryClient()
 
-  const [search, setSearch] = usePersistedState('appbase.admin.search', '')
-  const [roleFilter, setRoleFilter] = usePersistedState('appbase.admin.role', '')
-  const [statusFilter, setStatusFilter] = usePersistedState('appbase.admin.status', '')
-  const [page, setPage] = usePersistedState('appbase.admin.page', 1)
+  const [search, setSearch] = usePersistedState('remotegate.admin.search', '')
+  const [roleFilter, setRoleFilter] = usePersistedState('remotegate.admin.role', '')
+  const [statusFilter, setStatusFilter] = usePersistedState('remotegate.admin.status', '')
+  const [page, setPage] = usePersistedState('remotegate.admin.page', 1)
 
   const [formOpen, setFormOpen] = useState(false)
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null)

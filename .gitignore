@@ -31,8 +31,8 @@ backend/debs/*.part
 # generated artefacts (never commit): release packages, transfer folders, benchmark output, local trees
 build/
 offline-bundle_*
-appbase-transfer_*
-appbase-release_*
+remotegate-transfer_*
+remotegate-release_*
 performance/
 tree.txt
 *.rdb

@@ -1,13 +1,13 @@
 // The ONE file a product edits to become itself: its name, its mark, and the tabs it adds to the platform's own
 // (Home, Team Workspace, Monitoring, Configuration, Admin Panel, Logs). Everything else in the shell reads from here.
 import type { ComponentType } from 'react'
-import { Boxes, type LucideIcon } from 'lucide-react'
+import { Network, type LucideIcon } from 'lucide-react'
 
 export const PRODUCT = {
   /** Shown in the sidebar, the top bar, the sign-in page and the browser tab. `accent` is the coloured part. */
-  name: 'App', accent: 'Base',
-  tagline: 'The platform every product starts from',
-  icon: Boxes as LucideIcon,
+  name: 'Remote', accent: 'Gate',
+  tagline: 'One secure gate to every server and desktop',
+  icon: Network as LucideIcon,
 }
 
 export interface ProductTab {
