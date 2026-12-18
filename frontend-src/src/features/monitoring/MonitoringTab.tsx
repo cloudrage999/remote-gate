@@ -120,11 +120,9 @@ function MonitoringViews({ active, sub, setSub }: { active: boolean; sub: MonSub
   )
   const heading = (n: number, right?: React.ReactNode) => (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
-        <Activity className="h-5 w-5" aria-hidden /> Monitoring
-      </h2>
+      {/* no title: like every tab, Monitoring starts with its bar (bars line up, nothing jumps when switching tabs) */}
       {subTabs(n)}
-      {right}
+      {right && <div className="ms-auto flex flex-wrap items-center gap-2">{right}</div>}
     </div>
   )
   if (error) return <p className="py-8 text-center text-danger">Monitoring unavailable: {(error as Error).message}</p>
