@@ -4,7 +4,7 @@ Features are self-contained packages, each wired here in one place:
   routers/auth.py, routers/admin.py   sign-in (password, captcha, MFA, remembered devices), users, tab access, System Configuration, Logs
   routers/home.py                     the Home tab summary
   workspace/                          Team Workspace: chat, files and libraries, profiles, storage quotas
-  infra/                              Monitoring > Infrastructure (servers over SSH, processes, services, alerts) and Remote Access
+  infra/                              Servers, Access and Connect tabs (servers over SSH, processes, services, alerts) and Remote Access
   monitoring_api.py, grafana_access   the Monitoring tab's live snapshot and the Grafana single sign-on
 A feature whose tables cannot be prepared at startup is retried in the background; it never stops the backend.
 """

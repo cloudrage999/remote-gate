@@ -184,12 +184,7 @@ export function AppShell() {
   useEffect(() => {
     const h = (e: Event) => {
       const t = (e as CustomEvent<TabId>).detail
-      if (t === 'remote') {                                   // Remote Access lives in Monitoring > Infrastructure now
-        try { localStorage.setItem('ms.sub.monitoring', 'infra'); localStorage.setItem('ms.sub.infra-view', 'remote') } catch { /* private mode */ }
-        switchRef.current('monitoring')
-        window.setTimeout(() => window.dispatchEvent(new CustomEvent('infra:view', { detail: 'remote' })), 0)
-        return
-      }
+      if (t === 'remote') { switchRef.current('connect' as TabId); return }   // older links: Remote Access is the Connect tab
       switchRef.current(t)
     }
     window.addEventListener('app:navigate', h)

@@ -76,7 +76,7 @@ export function ServerPage({ id, onBack, onEdit, settings }: { id: number; onBac
               : 'Only Linux servers are monitored. This one is opened from the Remote Access tab; who may open it is set in the Access view.'}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
-            <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent('infra:view', { detail: 'remote' }))}><MonitorSmartphone className="h-3.5 w-3.5" />Open Remote Access</Button>
+            <Button size="sm" onClick={() => window.dispatchEvent(new CustomEvent('app:navigate', { detail: 'connect' }))}><MonitorSmartphone className="h-3.5 w-3.5" />Connect</Button>
             <Button size="sm" variant="outline" onClick={() => onEdit(s)}><Pencil className="h-3.5 w-3.5" />Edit</Button>
           </div>
         </div>

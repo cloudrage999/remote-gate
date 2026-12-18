@@ -1,10 +1,10 @@
-// Infrastructure Center (Monitoring → Infrastructure): every server at a glance, one click for the details.
+// Infrastructure Center (the Servers tab): every server at a glance, one click for the details.
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { BellRing, Check, Cpu, KeyRound, MonitorSmartphone, HardDrive, Laptop, MemoryStick, Plus, Search, Server, Settings2, ShieldAlert, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { SubTabs, TabBadge, useSub } from '@/components/ui/SubTabs'
+import { SubTabs, TabBadge, useSub, type SubTab } from '@/components/ui/SubTabs'
 import { Input } from '@/components/ui/input'
 import { confirmDialog } from '@/store/confirm'
 import { ErrorBox, Kpi, Panel, Seg, Skeleton } from '@/components/ui/kit'
@@ -23,17 +23,18 @@ const RemoteTab = lazy(() => import('@/features/remote/RemoteTab').then((m) => (
 type View = 'servers' | 'remote' | 'alerts' | 'access' | 'settings'
 const VIEWS: View[] = ['servers', 'remote', 'alerts', 'access', 'settings']
 
-export function InfraCenter({ active = true }: { active?: boolean }) {
+/** `views`: the views this screen offers (Remote Gate's Servers tab shows servers and alerts; Access and Settings live elsewhere). */
+export function InfraCenter({ active = true, views = VIEWS }: { active?: boolean; views?: View[] }) {
   const qc = useQueryClient()
-  const [view, setView] = useSub<View>('infra-view', VIEWS, 'servers')
+  const [view, setView] = useSub<View>('infra-view', views, views[0])
   // Remote Access keeps its open terminals and desktops while another view is shown: mounted once opened, then only hidden
   const [remoteSeen, setRemoteSeen] = useState(view === 'remote')
   useEffect(() => { if (view === 'remote') setRemoteSeen(true) }, [view])
   useEffect(() => {                                       // other screens open a view here (e.g. a server page's "Open remote")
-    const h = (e: Event) => { const v = (e as CustomEvent<View>).detail; if (VIEWS.includes(v)) { setSel(null); setView(v) } }
+    const h = (e: Event) => { const v = (e as CustomEvent<View>).detail; if (views.includes(v)) { setSel(null); setView(v) } }
     window.addEventListener('infra:view', h)
     return () => window.removeEventListener('infra:view', h)
-  }, [setView])
+  }, [setView, views])
   const [sel, setSel] = useState<number | null>(() => { try { const v = sessionStorage.getItem('ms.infra.sel'); return v ? Number(v) : null } catch { return null } })
   const [dlg, setDlg] = useState<{ open: boolean; edit: ServerRow | null }>({ open: false, edit: null })
   const ov = useQuery({ queryKey: ['infra', 'overview'], queryFn: infra.overview, refetchInterval: active && sel == null ? 5000 : false })
@@ -58,16 +59,17 @@ export function InfraCenter({ active = true }: { active?: boolean }) {
       {sel != null && <ServerPage id={sel} onBack={() => setSel(null)} onEdit={(s) => openEdit(s)} settings={settings.data} />}
       {/* the views stay mounted while a server page is open (only hidden), so Remote Access keeps its sessions */}
       <div hidden={sel != null}>
-        <SubTabs id="infra-view" label="Infrastructure view" value={view} onChange={setView} vertical tabs={[
+        <SubTabs id="infra-view" label="Infrastructure view" value={view} onChange={setView} vertical={views.length > 3}
+          right={views.length <= 3 && view === 'servers' ? <Button size="sm" onClick={() => openEdit(null)}><Plus className="h-4 w-4" />Add server</Button> : undefined} tabs={([
           { id: 'servers', label: 'Servers', icon: Server },
           { id: 'remote', label: 'Remote Access', icon: MonitorSmartphone },
           { id: 'alerts', label: 'Alerts', icon: BellRing, badge: <TabBadge n={c?.alerts ?? 0} /> },
           { id: 'access', label: 'Access', icon: KeyRound },
           { id: 'settings', label: 'Settings', icon: Settings2 },
-        ]}>
+        ] as SubTab<View>[]).filter((t) => views.includes(t.id))}>
           {view === 'servers' && (
             <div className="space-y-4">
-              <div className="flex justify-end"><Button size="sm" onClick={() => openEdit(null)}><Plus className="h-4 w-4" />Add server</Button></div>
+              {views.length > 3 && <div className="flex justify-end"><Button size="sm" onClick={() => openEdit(null)}><Plus className="h-4 w-4" />Add server</Button></div>}
               {ov.error ? <ErrorBox error={ov.error} retry={() => ov.refetch()} /> : !ov.data ? <Skeleton rows={3} /> : ov.data.servers.length === 0 ? (
                 <EmptyState onLocal={addLocal} onAdd={() => openEdit(null)} hasLocal={hasLocal} />
               ) : (
@@ -112,11 +114,11 @@ function EmptyState({ onLocal, onAdd, hasLocal }: { onLocal: () => void; onAdd: 
   return (
     <div className="card-neo flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface px-6 py-12 text-center shadow-card">
       <RackArt />
-      <div className="text-lg font-extrabold text-gray-900">Watch your servers here</div>
-      <p className="max-w-lg text-sm text-gray-500">CPU, memory, disks, network, processes, services and logs of any Linux server, live. Nothing to install on the servers: they are read over SSH, from current distributions down to CentOS 5.</p>
+      <div className="text-lg font-extrabold text-gray-900">Add the machines people connect to</div>
+      <p className="max-w-lg text-sm text-gray-500">Linux and Unix over SSH, from current distributions down to CentOS 5; Windows desktops over RDP; anything with VNC. The credentials stay here: people connect with one click and never see a password. Health, processes, services and logs come with every SSH server.</p>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
         {!hasLocal && <Button variant="outline" onClick={onLocal}><Laptop className="h-4 w-4" />Monitor this server</Button>}
-        <Button onClick={onAdd}><Plus className="h-4 w-4" />Add a server over SSH</Button>
+        <Button onClick={onAdd}><Plus className="h-4 w-4" />Add a machine</Button>
       </div>
     </div>
   )
@@ -278,7 +280,7 @@ function RulesEditor({ servers }: { servers: ServerRow[] }) {
 }
 
 // ---- settings ----------------------------------------------------------------------------------------------------------------------
-function SettingsView({ data, servers, onEdit }: { data?: Settings; servers: ServerRow[]; onEdit: (s: ServerRow) => void }) {
+export function SettingsView({ data, servers, onEdit }: { data?: Settings; servers: ServerRow[]; onEdit: (s: ServerRow) => void }) {
   const qc = useQueryClient()
   const put = async (patch: Partial<Settings>) => {
     try { await infra.put('/api/infra/settings', patch); void qc.invalidateQueries({ queryKey: ['infra', 'settings'] }) } catch (e) { toast.error((e as Error).message) }

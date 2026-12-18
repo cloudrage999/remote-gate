@@ -41,7 +41,7 @@ export function AccessView() {
   }
   return (
     <div className="space-y-4">
-      {!d.enabled && <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Remote sessions are turned off for everyone. Turn them on in Settings (Actions on servers &gt; Remote sessions).</div>}
+      {!d.enabled && <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Remote sessions are turned off for everyone. Turn them on in Configuration &gt; Servers (Actions on servers &gt; Remote sessions).</div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Networks for everyone" icon={Globe2} tone="from-sky-500 to-indigo-500" info="Sessions may only go to these networks.">
           <div className="flex flex-wrap gap-1.5">{d.allowed_networks.length ? d.allowed_networks.map((n) => <span key={n} className="rounded-lg bg-sky-50 px-2 py-0.5 font-mono text-xs text-sky-800">{n}</span>) : <span className="text-xs text-gray-400">no limit</span>}</div>

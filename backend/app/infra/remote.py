@@ -99,7 +99,7 @@ async def _network_check(user: Dict[str, Any], server: Dict[str, Any], port: int
 async def _require(user: Dict[str, Any], sid: int, protocol: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     settings = await A.St().settings()
     if not settings.get("allow_terminal"):
-        raise A.err(403, "disabled", "Remote sessions are turned off. An administrator can turn them on in Monitoring > Infrastructure > Settings.")
+        raise A.err(403, "disabled", "Remote sessions are turned off. An administrator can turn them on in Configuration > Servers.")
     server = await A.St().server(sid)
     if not server or not server.get("enabled"):
         raise A.err(404, "not_found", "Server not found")

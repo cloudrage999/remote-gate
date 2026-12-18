@@ -99,7 +99,7 @@ export function RemoteTab({ embedded = false }: { embedded?: boolean } = {}) {
     <div className="space-y-4">
       {tabs.length > 1 && <SlidingTabs idPrefix="remote" ariaLabel="Remote sessions" value={active} onChange={setActive} tabs={tabs} className="sub-tabs !w-fit max-w-full" tabClassName="!flex-none !px-4 !py-2.5" />}
       <div className={cn(active !== 'home' && 'hidden')}>
-        {d && !d.enabled && <div role="status" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Remote sessions are turned off.{d.is_admin ? ' Turn them on in Settings.' : ' Ask an administrator.'}</div>}
+        {d && !d.enabled && <div role="status" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Remote sessions are turned off.{d.is_admin ? ' Turn them on in Configuration > Servers.' : ' Ask an administrator.'}</div>}
         {d?.gateway === false && <div role="status" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Desktops are unavailable: the desktop gateway is not answering. Terminals and files still work.</div>}
         {!d ? <div className="h-40 animate-pulse rounded-2xl bg-muted/60" /> : d.servers.length === 0 ? (
           <div className="card-neo flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface px-6 py-12 text-center shadow-card">
