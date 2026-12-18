@@ -1,9 +1,8 @@
 // Remote Gate's own tabs: Connect (everyone: the machines shared with you), Servers and Access (administrators), and the
-// server settings in Configuration. They reuse the platform's Infrastructure Center and Remote Access screens.
+// server settings in Configuration. They reuse the platform's Infrastructure Center and Remote Access screens, and like
+// Monitoring and Configuration they start with their own bar (no title card), so the bars line up across tabs.
 import { lazy, Suspense, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { KeyRound, Network, Server } from 'lucide-react'
-import { PageHero } from '@/components/ui/PageHero'
 import { Skeleton } from '@/components/ui/kit'
 import { infra, type ServerRow } from '@/features/infra/api'
 import { ServerDialog } from '@/features/infra/ServerDialog'
@@ -17,31 +16,19 @@ const wait = <Skeleton rows={3} />
 
 export function ConnectTab() {
   return (
-    <div className="space-y-4">
-      <PageHero compact icon={Network} title="Connect"
-        subtitle="The servers and desktops shared with you. One click opens a terminal, a desktop or the files, with no password to type." />
-      <Suspense fallback={wait}><RemoteTab embedded /></Suspense>
-    </div>
+    <Suspense fallback={wait}><RemoteTab embedded /></Suspense>
   )
 }
 
 export function ServersTab({ active = true }: { active?: boolean }) {
   return (
-    <div className="space-y-4">
-      <PageHero compact icon={Server} title="Servers"
-        subtitle="Every machine Remote Gate reaches: its health, processes, services and logs, and the alerts it raised." />
-      <Suspense fallback={wait}><InfraCenter active={active} views={['servers', 'alerts']} /></Suspense>
-    </div>
+    <Suspense fallback={wait}><InfraCenter active={active} views={['servers', 'alerts']} /></Suspense>
   )
 }
 
 export function AccessTab() {
   return (
-    <div className="space-y-4">
-      <PageHero compact icon={KeyRound} title="Access"
-        subtitle="Who may open what, on which machine, and until when. People only ever reach the machines listed here." />
-      <Suspense fallback={wait}><AccessView /></Suspense>
-    </div>
+    <Suspense fallback={wait}><AccessView /></Suspense>
   )
 }
 
