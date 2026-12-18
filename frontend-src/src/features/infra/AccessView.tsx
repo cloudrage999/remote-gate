@@ -54,10 +54,10 @@ export function AccessView() {
           </div>
         </Panel>
       </div>
-      <LiveSessions />
+
       <Panel title="Who can reach what" icon={UserRound} tone="from-amber-500 to-orange-500" info="People reach only the servers ticked here; admins reach all. Every session is audited."
         actions={<div className="relative"><Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-gray-400" /><Input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a person" className="h-9 w-48 ps-8" aria-label="Find a person" /></div>}>
-        {d.servers.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">Add servers first (Servers view).</p> : (
+        {d.servers.length === 0 ? <p className="py-6 text-center text-sm text-gray-400">Add servers first (Servers tab).</p> : (
           <div className="overflow-auto rounded-xl border border-border">
             <table className="w-full text-sm">
               <thead className="sticky top-0 z-10 bg-muted text-xs text-gray-600"><tr>
@@ -156,7 +156,7 @@ function since(t: number) {
 }
 
 /** Sessions open right now (every backend worker), with End. Polled every 5 s while the Access view is shown. */
-function LiveSessions() {
+export function LiveSessions() {
   const q = useQuery({ queryKey: ['infra', 'access', 'sessions'], queryFn: () => apiFetch<{ sessions: LiveSession[]; recheck_s: number }>('/api/infra/access/sessions'), refetchInterval: 5000 })
   const [busy, setBusy] = useState<string | null>(null)
   const list = q.data?.sessions ?? []

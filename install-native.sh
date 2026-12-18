@@ -61,6 +61,7 @@ id remotegate >/dev/null 2>&1 || run useradd --system --home "$DIR" --shell /usr
 SEC=/etc/remotegate/secrets; run install -d -m 0750 -o root -g remotegate /etc/remotegate "$SEC" /etc/remotegate/certs
 run install -d -m 0755 -o root -g root "$DIR" "$DIR/bin"
 run install -d -m 0750 -o remotegate -g remotegate "$DIR/data"
+run install -d -m 0750 -o remotegate -g remotegate "$DIR/data/recordings" "$DIR/data/recordings/terminal"   # session recordings
 
 say "Application files and Python environment"
 if [ "$DRY" = 0 ]; then
@@ -135,6 +136,7 @@ KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:29092
 KAFKA_ARCHIVER_PROCESS=0
 REQUIRE_SECRETS=1
 ENVIRONMENT=production
+REMOTE_RECORDINGS=$DIR/data/recordings
 PYTHONDONTWRITEBYTECODE=1
 MMTP_RESPONSE_CONCURRENCY=150
 WS_BATCH_WINDOW_MS=15

@@ -223,7 +223,9 @@ services:
     container_name: remotegate-guacd-init
     logging: *default-logging
     user: "0:0"
-    command: ["sh", "-c", "mkdir -p /guacd/drive /guacd/recordings; chown -R 1000:1000 /guacd 2>/dev/null || true; chmod 770 /guacd; echo guacd data ready"]
+    # recordings/: desktop recordings by guacd (uid 1000); recordings/terminal/: terminal recordings by the backend (uid 10002,
+    # which joins group 1000 to read and prune the desktop ones)
+    command: ["sh", "-c", "mkdir -p /guacd/drive /guacd/recordings/terminal; chown -R 1000:1000 /guacd 2>/dev/null || true; chown 10002:1000 /guacd/recordings/terminal; chmod 770 /guacd /guacd/recordings; chmod 2770 /guacd/recordings/terminal; echo guacd data ready"]
     cap_drop: [ALL]
     cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
     read_only: true
@@ -319,6 +321,8 @@ services:
     volumes:
       - ./certs:/certs:ro                  # read only, for the certificate-expiry gauge (ops_metrics.py)
       - ../backups:/backups:ro             # read only, for the backup-age gauge
+      - guacd-data:/var/lib/guacd          # session recordings: terminal ones written here, desktop ones (guacd's) read and pruned
+    group_add: ["1000"]                    # the desktop gateway's group: its recordings are group-readable
     restart: unless-stopped
     stop_grace_period: 40s       # live connections are closed cleanly on shutdown
     mem_limit: ${BACKEND_MEM:-1536m}

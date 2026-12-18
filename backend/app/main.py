@@ -121,14 +121,14 @@ app.add_middleware(SlotFailoverMiddleware)                     # self-heal when 
 # ── routers ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 import grafana_access as _grafana_access  # noqa: E402
 import monitoring_api as _monitoring_api  # noqa: E402
-from infra import api as _infra_api, remote as _remote  # noqa: E402
+from infra import api as _infra_api, remote as _remote, sessions as _rsessions  # noqa: E402
 from routers import admin as _r_admin, auth as _r_auth, home as _r_home  # noqa: E402
 from workspace import api as _workspace_api, chat as _ws_chat, library as _ws_library, profile as _ws_profile, quota as _ws_quota  # noqa: E402
 
 app.include_router(_monitoring_api.router)      # polled by every open Monitoring tab: matched first
 app.include_router(_remote.ws_router)
 for _router in (_r_auth.router, _r_admin.router, _r_home.router, _grafana_access.router, _infra_api.router, _remote.router,
-                _remote.admin_router, _workspace_api.router, _ws_library.router, _ws_profile.router, _ws_quota.router, _ws_chat.router):
+                _remote.admin_router, _rsessions.router, _workspace_api.router, _ws_library.router, _ws_profile.router, _ws_quota.router, _ws_chat.router):
     app.include_router(_router)
 
 os.makedirs("static", exist_ok=True)   # a fresh clone has no static folder; tests and local runs must still start
@@ -204,6 +204,7 @@ async def startup():
     if not await _infra_wiring.setup(_engine, audit_log, _auth_mod.ctl):
         bg.supervised('infra_retry', lambda: _infra_wiring.retry_until_ready(_engine, audit_log, _auth_mod.ctl))
     bg.supervised('infra_collector', _infra_wiring.collector_loop)
+    bg.supervised('remote_recording_retention', _rsessions.prune_loop)
 
     # Team Workspace (workspace/): tables idempotent; a failure only disables the tab.
     from workspace import wiring as _ws_wiring

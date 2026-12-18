@@ -84,6 +84,24 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS infra_settings (
         key VARCHAR(40) PRIMARY KEY,
         value JSONB NOT NULL)""",
+    # session history (infra/sessions.py)
+    """CREATE TABLE IF NOT EXISTS remote_sessions (
+        id VARCHAR(32) PRIMARY KEY,
+        user_id INTEGER NULL,
+        username VARCHAR(64) NOT NULL DEFAULT '',
+        server_id INTEGER NULL,
+        server_name VARCHAR(80) NOT NULL DEFAULT '',
+        protocol VARCHAR(10) NOT NULL,
+        client_ip VARCHAR(64) NOT NULL DEFAULT '',
+        started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        ended_at TIMESTAMPTZ NULL,
+        end_reason VARCHAR(200) NOT NULL DEFAULT '',
+        bytes_out BIGINT NOT NULL DEFAULT 0,
+        bytes_in BIGINT NOT NULL DEFAULT 0,
+        recording VARCHAR(20) NOT NULL DEFAULT '')""",       # '', 'terminal', 'desktop'; 'deleted' once past retention
+    "CREATE INDEX IF NOT EXISTS remote_sessions_started ON remote_sessions (started_at DESC)",
+    "CREATE INDEX IF NOT EXISTS remote_sessions_user ON remote_sessions (user_id, started_at DESC)",
+    "CREATE INDEX IF NOT EXISTS remote_sessions_server ON remote_sessions (server_id, started_at DESC)",
 ]
 
 # Built-in alert rules (all servers), created once; an administrator edits or disables them.
@@ -102,7 +120,8 @@ DEFAULT_RULES = [
 DEFAULT_SETTINGS: Dict[str, Any] = {
     "allow_terminal": False,          # remote sessions: SSH terminal, files (SFTP), Windows / VNC desktops; every session audited
     "allowed_networks": [],           # CIDRs every remote-session target must resolve into (empty = no network limit)
-    "record_sessions": False,         # keep a recording of desktop sessions (guacd)
+    "record_sessions": False,         # record terminal (what it showed) and desktop sessions (guacd)
+    "keep_recordings_days": 30,       # recordings older than this are deleted (the session history stays)
     "allow_process_control": False,   # send signals to processes
     "allow_service_control": False,   # start / stop / restart services
     "history_hours": 24,

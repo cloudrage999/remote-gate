@@ -78,6 +78,18 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   return res.json() as Promise<T>
 }
 
+/** An authenticated text body (a log, a recording), with the same errors as apiFetch. */
+export async function apiText(path: string): Promise<string> {
+  const token = useAuthStore.getState().authToken
+  const res = await fetch(`${BASE_URL}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`
+    try { const j = await res.json(); if (typeof j.detail === 'string') detail = j.detail; else if (typeof j.detail?.message === 'string') detail = j.detail.message } catch { /* not JSON */ }
+    throw new ApiError(res.status, detail)
+  }
+  return res.text()
+}
+
 /** Download an authenticated file (a CSV export, say) and save it under the server's file name, or `fallbackName`. */
 export async function apiDownload(path: string, fallbackName: string): Promise<{ rows: number | null }> {
   const token = useAuthStore.getState().authToken

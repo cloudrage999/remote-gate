@@ -7,13 +7,13 @@ import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { BOLD, INV, Screen, UNDER, color, keyToSeq, type Cell } from './vt'
 
-const FG = '#e6edf3', BG = '#0d1117'
-const FONT = "'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace"
+export const FG = '#e6edf3', BG = '#0d1117'
+export const FONT = "'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace"
 const SIZE_KEY = 'remoteGate.terminalFontSize'
 const readSize = () => { try { const n = Number(localStorage.getItem(SIZE_KEY)); return n >= 10 && n <= 22 ? n : 14 } catch { return 14 } }
 
 /** One terminal row: runs of same-styled cells as spans, at an exact pixel height (no hairline gaps between coloured rows). */
-function Row({ cells, lh }: { cells: Cell[]; lh: number }) {
+export function Row({ cells, lh }: { cells: Cell[]; lh: number }) {
   const runs: { text: string; c: Cell }[] = []
   for (const c of cells) {
     const last = runs[runs.length - 1]

@@ -33,6 +33,7 @@ from auth import get_current_user
 from deps import require_admin
 
 from . import api as A
+from . import sessions as S
 from . import engine as E
 from .transport import TransportError
 
@@ -192,7 +193,10 @@ async def _redeem(ticket: str, sid: int) -> Optional[Dict[str, Any]]:
 
 
 # ---- SSH terminal -------------------------------------------------------------------------------------------------------------
-async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any], cols: int, rows: int) -> None:
+async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any], cols: int, rows: int, sess: str = "",
+                      stats: Optional[Dict[str, int]] = None, record: bool = False) -> None:
+    stats = stats if stats is not None else {}
+    rec = S.TerminalRecorder(sess, cols, rows, f"{user.get('username')} on {server.get('name')}") if record and sess else None
     jump = await A.St().server(server["jump_id"]) if server.get("jump_id") else None
     try:
         tr = E.make_transport(server, jump)
@@ -213,6 +217,9 @@ async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any
                 data = await proc.stdout.read(65536)
                 if not data:
                     break
+                stats["out"] = stats.get("out", 0) + len(data)
+                if rec:
+                    rec.output(data)
                 await ws.send_bytes(data)
             await ws.send_text(json.dumps({"type": "exit"}))
 
@@ -223,6 +230,7 @@ async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any
                 if msg.get("type") == "websocket.disconnect":
                     break
                 if msg.get("bytes") is not None:
+                    stats["in"] = stats.get("in", 0) + len(msg["bytes"][:65536])
                     proc.stdin.write(msg["bytes"][:65536])
                 elif msg.get("text"):
                     try:
@@ -230,7 +238,10 @@ async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any
                     except ValueError:
                         continue
                     if m.get("type") == "resize":
-                        proc.change_terminal_size(max(20, min(int(m.get("cols", 120)), 400)), max(5, min(int(m.get("rows", 32)), 200)))
+                        c, r_ = max(20, min(int(m.get("cols", 120)), 400)), max(5, min(int(m.get("rows", 32)), 200))
+                        proc.change_terminal_size(c, r_)
+                        if rec:
+                            rec.resize(c, r_)
         finally:
             out_task.cancel()
             try:
@@ -243,6 +254,8 @@ async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any
         except Exception:
             pass
     finally:
+        if rec:
+            rec.close()
         await tr.close()
         A.audit(user, "remote_session_close", f"ssh terminal to {server['name']} after {int(time.time() - started)} s")
 
@@ -315,7 +328,7 @@ def guac_params(server: Dict[str, Any], protocol: str, info: Dict[str, Any], rec
     else:
         p = {**common, "port": str(server.get("vnc_port") or 5900), "password": password, "color-depth": "24", "cursor": "local"}
     if record:
-        p.update({"recording-path": "/var/lib/guacd/recordings", "recording-name": f"{server['id']}-{protocol}-{int(time.time())}-u{info['user_id']}",
+        p.update({"recording-path": S.RECORDINGS, "recording-name": info.get("sess") or f"{server['id']}-{protocol}-{int(time.time())}-u{info['user_id']}",
                   "create-recording-path": "true"})
     return p
 
@@ -328,8 +341,7 @@ async def guac_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, An
     except Exception:
         await ws.send_text(enc("error", "The remote desktop gateway (guacd) is not reachable. An administrator must start it (docker compose service guacd).", "519").decode())
         return
-    record = bool((await A.St().settings()).get("record_sessions"))
-    params = guac_params(server, protocol, info, record)
+    params = guac_params(server, protocol, info, bool(info.get("record")))
     started = time.time()
     A.audit(user, "remote_session_open", f"{protocol} desktop to {server['name']}", "warning")
     gp = GuacParser()
@@ -428,11 +440,14 @@ async def _still_allowed(user: Dict[str, Any], sid: int, protocol: str, sess: st
     return None
 
 
-async def _guarded(ws: WebSocket, user: Dict[str, Any], server: Dict[str, Any], protocol: str, run) -> None:
+async def _guarded(ws: WebSocket, user: Dict[str, Any], server: Dict[str, Any], protocol: str, run, sess: Optional[str] = None,
+                   recording: str = "", stats: Optional[Dict[str, int]] = None) -> None:
     """Runs a session, registers it as live, and ends it when its access goes away (grant removed or expired, remote sessions
     turned off, network limits, server disabled) or an administrator ends it."""
-    sess = secrets.token_hex(8)
+    sess = sess or secrets.token_hex(8)
+    stats = stats if stats is not None else {}
     r = A.R()
+    await S.opened(sess, user, server, protocol, S.client_ip(ws), recording)
     meta = {"id": sess, "user_id": user["user_id"], "username": user.get("username"), "server_id": server["id"],
             "server": server.get("name"), "protocol": protocol, "started": time.time()}
 
@@ -481,6 +496,7 @@ async def _guarded(ws: WebSocket, user: Dict[str, Any], server: Dict[str, Any], 
             A.audit(user, "remote_session_ended", f"{protocol} to {server.get('name')}: {reason}", "warning")
         elif not task.done():
             task.cancel()
+        await S.closed(sess, reason or "closed", stats.get("out", 0), stats.get("in", 0))
         if r is not None:
             try:
                 await r.hdel(LIVE_KEY, sess)
@@ -502,13 +518,16 @@ async def remote_ws(ws: WebSocket, sid: int, ticket: str = Query("")):
         await ws.close(code=1008)
         return
     await ws.accept()
+    sess, stats = secrets.token_hex(8), {"out": 0, "in": 0}
+    record = bool((await A.St().settings()).get("record_sessions"))
     try:
         if info["protocol"] == "ssh":
             cols, rows = max(20, info["width"] // 9), max(5, info["height"] // 18)
-            await _guarded(ws, user, server, "ssh", lambda: ssh_session(ws, server, user, cols, rows))
+            await _guarded(ws, user, server, "ssh", lambda: ssh_session(ws, server, user, cols, rows, sess, stats, record),
+                           sess, "terminal" if record else "", stats)
         else:
-            info["files_ok"] = True
-            await _guarded(ws, user, server, info["protocol"], lambda: guac_session(ws, server, user, info))
+            info.update(files_ok=True, sess=sess, record=record)
+            await _guarded(ws, user, server, info["protocol"], lambda: guac_session(ws, server, user, info), sess, "desktop" if record else "", stats)
     finally:
         try:
             await ws.close()

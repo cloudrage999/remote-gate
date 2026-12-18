@@ -657,6 +657,7 @@ class SettingsIn(BaseModel):
     allow_process_control: Optional[bool] = None
     allow_service_control: Optional[bool] = None
     record_sessions: Optional[bool] = None
+    keep_recordings_days: Optional[int] = Field(default=None, ge=1, le=3650)
     history_hours: Optional[int] = Field(default=None, ge=1, le=168)
 
 

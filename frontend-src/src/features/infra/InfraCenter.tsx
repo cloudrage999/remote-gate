@@ -294,7 +294,7 @@ export function SettingsView({ data, servers, onEdit }: { data?: Settings; serve
     ['allow_process_control', 'Send signals to processes', ''],
     ['allow_service_control', 'Start, stop and restart services', 'The SSH user needs root or sudo without a password.'],
     ['allow_terminal', 'Remote sessions', ''],
-    ['record_sessions', 'Record desktop sessions', ''],
+    ['record_sessions', 'Record sessions', 'Terminals: what the screen showed (never the keystrokes, so passwords typed at a prompt are not kept). Desktops: the picture. Played back in the Sessions tab.'],
   ]
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -306,6 +306,13 @@ export function SettingsView({ data, servers, onEdit }: { data?: Settings; serve
               <span className="flex flex-wrap items-center gap-1"><span className="text-sm font-bold text-gray-900">{t}</span>{d && <InfoTip text={d} />}</span>
             </label>
           ))}
+          {data.record_sessions && (
+            <label className="flex items-center gap-3 rounded-xl border border-border p-3">
+              <span className="flex flex-1 items-center gap-1"><span className="text-sm font-bold text-gray-900">Keep recordings for</span><InfoTip text="Older recordings are deleted; the session history stays." /></span>
+              <select value={data.keep_recordings_days} onChange={(e) => put({ keep_recordings_days: Number(e.target.value) })} className="h-9 rounded-xl border border-border bg-surface px-2 text-sm" aria-label="Keep recordings for">
+                {[7, 30, 90, 180, 365].map((d) => <option key={d} value={d}>{d} days</option>)}
+              </select>
+            </label>)}
           <label className="flex items-center gap-3 rounded-xl border border-border p-3">
             <span className="flex flex-1 items-center gap-1"><span className="text-sm font-bold text-gray-900">Keep minute history for</span><InfoTip text="Older than an hour: 1-minute averages." /></span>
             <select value={data.history_hours} onChange={(e) => put({ history_hours: Number(e.target.value) })} className="h-9 rounded-xl border border-border bg-surface px-2 text-sm">
