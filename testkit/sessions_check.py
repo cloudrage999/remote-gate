@@ -26,7 +26,9 @@ async def term():
         await until('$ ')
         await w.send(json.dumps({'type': 'resize', 'cols': 100, 'rows': 30}))
         await w.send(b'echo RECORDED-$((6*7))\r'); ok(await until('RECORDED-42'), 'command ran')
-        await w.send(b'read -s -p "secret: " S; echo\r'); await until('secret: ')
+        # the prompt text must not occur in the command line itself (its echo), or the "password" is typed too early
+        await w.send(b'P=pass; read -s -p "${P}word: " S; echo\r'); await until('password: ')
+        await asyncio.sleep(0.3)
         await w.send(b'hunter2-typed\r'); await asyncio.sleep(0.5)
         live = c('GET', '/api/infra/access/history')['sessions'][0]
         ok(live['ended'] is None and live['username'] == 'dana' and live['recording'] == 'terminal', f"open session listed, recording on: {live}")
