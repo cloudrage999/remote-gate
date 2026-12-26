@@ -79,11 +79,15 @@ def shoot():
         tab('team'); snap('team')
         sub('Library'); snap('team_library')
         tab('monitoring', 3500); snap('monitoring')
-        sub('Infrastructure', 4000); snap('infra')
-        sub('Remote Access', 2500); snap('remote_home')
-        sub('Access', 2500); snap('ra_access')
+        def has(name):                       # a product can move these sub-tabs into tabs of its own
+            return pg.get_by_role('tab', name=name, exact=True).count() + pg.get_by_role('button', name=name, exact=True).count() > 0
+        if has('Infrastructure'):
+            sub('Infrastructure', 4000); snap('infra')
+            sub('Remote Access', 2500); snap('remote_home')
+            sub('Access', 2500); snap('ra_access')
         tab('configuration'); pg.click('#cfg-tab-system'); pg.wait_for_timeout(2000); snap('cfg_system')
-        sub('Infrastructure secrets'); snap('cfg_secrets')
+        if has('Infrastructure secrets'):
+            sub('Infrastructure secrets'); snap('cfg_secrets')
         tab('admin'); snap('admin')
         tab('logs'); snap('logs')
         pg.locator('button[aria-label^="Personalise"], button[title^="Personalise"]').first.click(); pg.wait_for_timeout(1500)

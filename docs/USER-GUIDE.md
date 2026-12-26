@@ -54,15 +54,13 @@ Sharing: every Share button (the platform's and the product's) opens one dialog 
 
 Every Share button opens one dialog and sends a copy to the library of a group. A copy is stored on the server; the original is never changed.
 
-## Remote Access
+## Connect
 
-Remote Access opens the servers an administrator shared with you in the browser, like Apache Guacamole: a terminal (SSH) and the files (SFTP) of Linux servers of any distribution, and the desktop of Windows (RDP) and VNC machines. Nothing is installed on your computer, and you never see the server passwords: the connection uses the credentials stored for the server. The tab appears when at least one server is shared with you (administrators always see it).
+Connect opens the servers an administrator shared with you in the browser: a terminal (SSH) and the files (SFTP) of Linux servers of any distribution, and the desktop of Windows (RDP) and VNC machines. Nothing is installed on your computer, and you never see the server passwords: the connection uses the credentials stored for the server. The tab lists only the servers shared with you (administrators see all of them).
 
-> **Note.** Remote Access is now part of Monitoring > Infrastructure (after Servers) and is used by administrators. The grants of the Access view stay as they are.
+![Connect: one card per server, with a button for each way you may open it (Terminal, Files, Desktop)](images/rg_connect.png)
 
-![Remote Access: one card per server, with a button for each way you may open it (Terminal, Files, Desktop)](images/remote_home.png)
-
-- Each session opens as a tab next to Servers and keeps running while you look at another tab; the × on the tab closes it.
+- Each session opens as a tab next to the list and keeps running while you look at another tab; the × on the tab closes it.
 - Terminal: click inside to type; Ctrl+Shift+V pastes. The Files button in the terminal toolbar opens the files of the same server beside it, and files dropped on the terminal are uploaded into the folder that panel shows.
 - Files: browse, upload by dragging files in (with progress, and a question before an existing file is replaced), download with a double-click, create folders, rename and delete. The largest upload is shown under the list (2 GB by default).
 - Desktop (Windows / VNC): the picture scales to the window; click it to type. The toolbar has Ctrl+Alt+Del, a clipboard panel (paste text to send it, copy what the server put on its clipboard), full screen and the frame rate. Files dropped on the desktop appear in the product's drive inside the Windows session; copying files out of it is blocked.
@@ -86,33 +84,41 @@ Remote Access opens the servers an administrator shared with you in the browser,
 - Container status comes through a read-only proxy; a one-shot container that finished with code 0 is shown as "completed ✓".
 - Every chart has a small (i) icon whose tooltip says what the chart shows. Grafana (https://<server>/grafana/) is available when the monitoring profile is switched on.
 
-### Infrastructure: servers, processes, services and logs
+## Servers (administrators)
 
-The Infrastructure sub-tab watches any Linux server, from current distributions down to CentOS 5, with nothing installed on it: each reading is one short shell command over SSH (or locally for "This server"). A server whose page is open is read every 2 seconds; the others at their own interval (15 s by default).
+The Servers tab is the inventory of every machine people can reach, and it watches any Linux server, from current distributions down to CentOS 5, with nothing installed on it: each reading is one short shell command over SSH (or locally for "This server"). A server whose page is open is read every 2 seconds; the others at their own interval (15 s by default).
 
-![Infrastructure: one card per server with CPU, memory and disk, a CPU trend, traffic and state](images/infra.png)
+![Servers: one card per server with CPU, memory and disk, a CPU trend, traffic and state; Windows and VNC machines are reached only](images/rg_servers.png)
 
 - Add server: choose "A server over SSH" (host, port, user, password or private key) or "This server". Test connection checks each stage (name lookup, port, SSH handshake, login, reading /proc) and says exactly which one failed and why.
 - Host key: the first test shows the server's SSH key fingerprint; monitoring starts only after you tick "I trust this key". A different key later stops the server with "Host key changed" until an administrator approves it again.
 - Compatibility: Modern (default) uses only current algorithms. Legacy server also allows the old ones (SHA-1 key exchange, ssh-rsa, CBC ciphers) for that server only; use it when the test says no algorithm is in common.
 - Server views: Overview, Processes, Services (systemd or SysV: state, status text, start / stop / restart), Storage (space, inodes, disk busy %), Network (interfaces, TCP states, listening ports), Logs (system journal, kernel messages, the usual log files and paths an administrator adds; follow and filter) and Terminal.
 - Alerts: built-in rules (unreachable, CPU, memory, disk, inodes, swap, load per core, I/O wait, failed services) fire after the value stays past the threshold for the given time and clear after two good readings; edit them in Alerts > Alert rules and acknowledge firing ones.
-- Actions are off until enabled in Infrastructure > Settings: sending signals to processes, starting and stopping services, and the interactive terminal (SSH servers only). Every action and terminal session is written to the audit log.
+- Actions are off until enabled in Configuration › Servers: sending signals to processes, starting and stopping services, and the interactive terminal (SSH servers only). Every action and terminal session is written to the audit log.
 - Long-term history of every server is also in Grafana (dashboard "infrastructure (servers)").
 
-### Access control for Remote Access
+## Access (administrators)
 
-Infrastructure > Access decides who reaches which server and how. People can only open servers listed here, with the stored credentials, and cannot type an address of their own: there are no tunnels and no port forwarding, so the application cannot be used to get around your firewall.
+The Access tab decides who reaches which server and how. People can only open servers listed here, with the stored credentials, and cannot type an address of their own: there are no tunnels and no port forwarding, so the application cannot be used to get around your firewall.
 
-![Access: how access works, the networks for everyone, live sessions with End, and the grant matrix (person × server)](images/ra_access.png)
+![Access: the networks for everyone and the grant matrix (person × server)](images/rg_access.png)
 
 - Click a cell to give a person Terminal, Desktop (RDP / VNC) and Files on that server, optionally until a date; clear everything to remove the access. With a desktop, two more rights can be ticked: Clipboard (copy and paste text between the person's computer and the desktop) and Drop files (put files into the session drive of a Windows desktop). Both are off unless ticked. Copying files out of a desktop, printing and the microphone are never possible. The change applies to the next connection, and an open session stops when its access is removed.
 - Networks for everyone (allowed_networks): sessions may only go to addresses inside these networks; empty means no limit. Administrators are bound by it too.
 - Networks per person: a narrower list for one person (shown under the name). Every address the server name resolves to must be inside both lists, checked at each connection; the desktop connection is pinned to the address that was checked, and a server reached through a jump host also needs the jump host inside the networks for everyone.
-- Live sessions lists every terminal and desktop open right now (person, server, kind, how long); End stops one within about 2 seconds and the person sees why. Open sessions are also re-checked: removing the access, changing networks, turning remote sessions off or disabling the server ends them at once, and an end date ends them within 15 seconds.
-- Remote sessions as a whole are switched on and off in Infrastructure > Settings (“Remote sessions”); “Record desktop sessions” keeps a recording of every Windows / VNC session in the gateway volume. “When access cannot be checked” says how long an open session may go on while its access cannot be checked (the database or name resolution not answering) before it is closed for safety; “Open a session only when” says whether a session may start when its opening cannot be written to the audit log.
+- Sessions › Live now lists every terminal and desktop open right now (person, server, kind, how long); End stops one within about 2 seconds and the person sees why. Open sessions are also re-checked: removing the access, changing networks, turning remote sessions off or disabling the server ends them at once, and an end date ends them within 15 seconds.
+- Remote sessions as a whole are switched on and off in Configuration › Servers (“Remote sessions”); recordings and how long they are kept are set there too. “When access cannot be checked” says how long an open session may go on while its access cannot be checked (the database or name resolution not answering) before it is closed for safety; “Open a session only when” says whether a session may start when its opening cannot be written to the audit log.
 
 Adding a Windows machine: choose Windows, tick Remote Desktop (RDP), fill the host, user (DOMAIN\user or user), password, port (3389) and, if needed, the domain and security mode (Any, NLA, TLS, RDP). Windows and VNC machines are reached, not monitored; a Linux server can be reached only (monitoring off) or both.
+
+## Sessions (administrators)
+
+![Sessions › History: every session with who, which machine, from where, how long and how it ended](images/rg_sessions.png)
+
+- History lists every terminal and desktop session: person, machine, kind, the address it came from, length, data in and out (terminals) and how it ended (closed, or the reason it was closed for the person: ended by an administrator, access removed or expired, remote sessions turned off, networks no longer allowing it). Filter by kind or search by person, machine or address.
+- Play shows the recording when one was kept (recordings on, within the retention period): for a terminal what the screen showed, never the keystrokes. Watching a recording is written to the audit log.
+- Live now lists the sessions open right now, with End.
 
 ## Configuration tab: system settings and infrastructure secrets
 
