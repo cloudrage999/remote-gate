@@ -322,6 +322,7 @@ services:
       - ./certs:/certs:ro                  # read only, for the certificate-expiry gauge (ops_metrics.py)
       - ../backups:/backups:ro             # read only, for the backup-age gauge
       - guacd-data:/var/lib/guacd          # session recordings: terminal ones written here, desktop ones (guacd's) read and pruned
+      - audit-spool:/audit-spool           # audit events waiting for PostgreSQL (audit_log.py); shared by every slot
     group_add: ["1000"]                    # the desktop gateway's group: its recordings are group-readable
     restart: unless-stopped
     stop_grace_period: 40s       # live connections are closed cleanly on shutdown
@@ -800,6 +801,7 @@ secrets:                          # rendered from docker/.env by ./secretsctl.sh
   backup_passphrase:      { file: ./secrets/backup_passphrase }   # generated automatically on first start; backups refuse to run without it
 
 volumes:
+  audit-spool:
   guacd-data:
   postgres-data:
     # explicit name == what compose generated (project 'remotegate'), so existing data stays attached. `./manage.sh pitr-restore` restores into a
