@@ -500,7 +500,7 @@ export function AppShell() {
       <CursorLayer />
       <TeamDialogs />
       <ReportViewerHost />
-      {!(activeTab === 'team' && teamSub === 'chat') && <ChatBubble userId={userId ?? undefined} />}   {/* the full chat is already on screen */}
+      {!(activeTab === 'team' && teamSub === 'chat') && (role === 'admin' || !hiddenTabs.includes('team')) && <ChatBubble userId={userId ?? undefined} />}   {/* the full chat is already on screen */}
       <FxLayer />
       {trailEver && <Suspense fallback={null}><TrailLayer /></Suspense>}
       <ClickFxLayer />

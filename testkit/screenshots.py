@@ -86,9 +86,11 @@ def shoot():
             sub('Remote Access', 2500); snap('remote_home')
             sub('Access', 2500); snap('ra_access')
         tab('configuration'); pg.click('#cfg-tab-system'); pg.wait_for_timeout(2000); snap('cfg_system')
-        if has('Infrastructure secrets'):
-            sub('Infrastructure secrets'); snap('cfg_secrets')
+        sub('Secrets'); snap('cfg_secrets')
         tab('admin'); snap('admin')
+        tabs_btn = pg.get_by_role('button', name='Tabs', exact=True)
+        if tabs_btn.count():
+            tabs_btn.first.click(); pg.wait_for_timeout(1200); snap('admin_tabs'); pg.keyboard.press('Escape'); pg.wait_for_timeout(600)
         tab('logs'); snap('logs')
         pg.locator('button[aria-label^="Personalise"], button[title^="Personalise"]').first.click(); pg.wait_for_timeout(1500)
         snap('personalise')

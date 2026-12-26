@@ -4,6 +4,17 @@ All notable changes to Remote Gate. Dates are release dates on `develop`. The fo
 
 ## Unreleased
 
+### Added
+- Several terminals in one session tab, like a tiling terminal (Tilix, Terminator): split a pane right or down (up to 8), drag the bars between panes, zoom one pane and back with the others still connected, close a pane, move between panes with Alt+Shift+arrows, open a pane on another server, and optionally type into several terminals at once (off by default, marked in red, each pane can be taken out). Each pane is an ordinary terminal session with its own access check and audit events.
+- The server refuses the API of a tab an administrator turned off for a person (403 `tab_off`); turning Connect off stops new terminals, files and desktops for that person. Before, the tab was only hidden.
+
+### Changed
+- Admin Panel: the separate Tab access grid is replaced by a **Tabs** button in each person's row of User Management.
+- Configuration › System is now **Settings**: every setting in plain words, in groups, with its value and unit, whether it is the default, and a dialog made for its kind; `REDIS_URL` is no longer editable there (an install setting, `docker/.env`). Configuration › Infrastructure secrets is now **Secrets**.
+
+### Fixed
+- A terminal in a small window or pane could not open: its session ticket asked for less than the minimum size and was refused (422). A hidden terminal no longer shrinks the remote terminal to the minimum size.
+
 ### Security
 - Remote Access connects to the address the access check vetted, never to the name again: SSH terminals, SFTP, jump hosts and VNC / RDP desktops (RDP with certificate checking on excepted, documented). A DNS answer that changes between check and connection can no longer redirect a session. Kept-open SFTP connections are reused only for the same vetted address.
 - An open remote session whose access cannot be checked (database, DNS or Redis not answering) is no longer treated as allowed: it is closed after `revalidation_grace_s` (default 30 s), with audit events for the failure, the recovery or the closing.

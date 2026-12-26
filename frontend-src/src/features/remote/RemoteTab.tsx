@@ -1,14 +1,14 @@
 // Remote Access: the servers an administrator shared with you, and your open sessions (terminal, files, desktop) as tabs.
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeftRight, FolderOpen, PanelRightClose, PanelRightOpen, Upload, Monitor, MonitorSmartphone, Search, Server, ShieldCheck, SquareTerminal, X } from 'lucide-react'
+import { ArrowLeftRight, FolderOpen, Monitor, MonitorSmartphone, Search, Server, ShieldCheck, SquareTerminal, X } from 'lucide-react'
 import { SlidingTabs } from '@/components/ui/SlidingTabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { InfoTip } from '@/components/ui/hint'
-import { TerminalView } from '@/features/infra/Terminal'
+import { TerminalWorkspace } from './TerminalWorkspace'
 import { Desktop } from './Desktop'
 import { Files } from './Files'
 
@@ -49,28 +49,6 @@ function TransferView({ servers, maxMb }: { servers: RServer[]; maxMb: number })
   )
 }
 
-/** Terminal with an optional Files panel beside it. Files dropped on the terminal are uploaded into the folder the panel shows. */
-function SshSession({ server, maxMb }: { server: RServer; maxMb: number }) {
-  const [side, setSide] = useState(false)
-  const [drag, setDrag] = useState(false)
-  const [incoming, setIncoming] = useState<{ id: number; files: File[] } | null>(null)
-  const can = server.files
-  return (
-    <div className="relative flex h-full min-h-0 gap-3"
-      onDragOver={(e) => { if (e.defaultPrevented) { setDrag(false); return } if (can && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDrag(true) } }}
-      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false) }}
-      onDrop={(e) => { setDrag(false); if (e.defaultPrevented || !can || !e.dataTransfer.files.length) return; e.preventDefault(); setSide(true); setIncoming({ id: Date.now(), files: Array.from(e.dataTransfer.files) }) }}>
-      <div className="relative min-w-0 flex-1">
-        <TerminalView serverId={server.id} serverName={server.name} remote autoConnect height="calc(100vh - 19rem)"
-          actions={can && <Button size="sm" variant={side ? 'default' : 'outline'} onClick={() => setSide((v) => !v)} aria-pressed={side} title={side ? 'Hide the files panel' : 'Files of this server'}>
-            {side ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}Files</Button>} />
-        {drag && <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center rounded-2xl bg-sky-500/20 ring-4 ring-sky-400"><span className="inline-flex items-center gap-2 rounded-xl bg-white/90 px-4 py-2 text-base font-extrabold text-sky-800 shadow"><Upload className="h-5 w-5" />Drop to upload to {server.name}</span></div>}
-      </div>
-      {side && <div className="w-[min(42%,560px)] min-w-[320px] shrink-0"><Files serverId={server.id} serverName={server.name} maxMb={maxMb} incoming={incoming} compact /></div>}
-    </div>
-  )
-}
-
 function OsBadge({ s }: { s: RServer }) {
   const win = s.os_family === 'windows'
   return <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-md', win ? 'from-sky-500 to-blue-700' : s.os_family === 'linux' ? 'from-amber-500 to-orange-600' : 'from-slate-500 to-slate-700')}>
@@ -81,18 +59,19 @@ function OsBadge({ s }: { s: RServer }) {
 export function RemoteTab({ embedded = false }: { embedded?: boolean } = {}) {
   const q = useQuery({ queryKey: ['remote', 'mine'], queryFn: () => apiFetch<Mine>('/api/remote/servers'), refetchInterval: 30000 })
   const [sessions, setSessions] = useState<Session[]>([])
+  const [paneNames, setPaneNames] = useState<Record<string, string[]>>({})   // a split terminal session: the servers of its panes
   const [active, setActive] = useState('home')
   const [find, setFind] = useState('')
   const open = (server: RServer | null, kind: Kind | 'transfer') => {
     const key = `${server?.id ?? 'x'}-${kind}-${Date.now()}`
     setSessions((s) => [...s, { key, server, kind }]); setActive(key)
   }
-  const close = (key: string) => { setSessions((s) => s.filter((x) => x.key !== key)); setActive((a) => (a === key ? 'home' : a)) }
+  const close = (key: string) => { setSessions((s) => s.filter((x) => x.key !== key)); setPaneNames((p) => { const n = { ...p }; delete n[key]; return n }); setActive((a) => (a === key ? 'home' : a)) }
   const d = q.data
   const list = (d?.servers ?? []).filter((s) => !find || `${s.name} ${s.host} ${s.tags.join(' ')} ${s.os ?? ''}`.toLowerCase().includes(find.toLowerCase()))
   const tabs = [
     { id: 'home', label: 'Servers', icon: Server },
-    ...sessions.map((s) => ({ id: s.key, icon: s.kind === 'transfer' ? ArrowLeftRight : KIND[s.kind].icon, label: <span className="inline-flex items-center gap-1.5">{s.server?.name ?? 'Transfer'}<span className="text-[10px] font-semibold opacity-70">{s.kind === 'transfer' ? 'two servers' : KIND[s.kind].label}</span>
+    ...sessions.map((s) => ({ id: s.key, icon: s.kind === 'transfer' ? ArrowLeftRight : KIND[s.kind].icon, label: <span className="inline-flex items-center gap-1.5">{s.server?.name ?? 'Transfer'}<span className="text-[10px] font-semibold opacity-70">{s.kind === 'transfer' ? 'two servers' : (paneNames[s.key]?.length ?? 0) > 1 ? `${paneNames[s.key].length} terminals` : KIND[s.kind].label}</span>
       <span role="button" tabIndex={-1} aria-label={`Close ${s.server?.name ?? 'Transfer'}`} onClick={(e) => { e.stopPropagation(); close(s.key) }} className="ms-1 rounded-full p-0.5 hover:bg-black/15"><X className="h-3 w-3" /></span></span> })),
   ]
   return (
@@ -140,7 +119,8 @@ export function RemoteTab({ embedded = false }: { embedded?: boolean } = {}) {
       {sessions.map((s) => (
         <div key={s.key} className={cn('h-[calc(100vh-15rem)] min-h-[480px]', active !== s.key && 'hidden')}>
           {s.kind === 'transfer' || !s.server ? <TransferView servers={d?.servers ?? []} maxMb={d?.max_upload_mb ?? 2048} />
-            : s.kind === 'ssh' ? <SshSession server={s.server} maxMb={d?.max_upload_mb ?? 2048} />
+            : s.kind === 'ssh' ? <TerminalWorkspace first={s.server} servers={(d?.servers ?? []).filter((x) => x.protocols.includes('ssh'))} maxMb={d?.max_upload_mb ?? 2048}
+                onPanesChange={(names) => setPaneNames((p) => ({ ...p, [s.key]: names }))} />
             : s.kind === 'files' ? <Files serverId={s.server.id} serverName={s.server.name} maxMb={d?.max_upload_mb ?? 2048} />
             : <Desktop serverId={s.server.id} serverName={s.server.name} protocol={s.kind} canFiles={!!s.server.desktop_files} canClip={!!s.server.clipboard} />}
         </div>

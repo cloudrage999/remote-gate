@@ -23,7 +23,8 @@ Several products can run side by side; give each its own ports, database and Red
 | `mfa_ui_check.py` | two-step sign-in in the browser |
 | `e2e/crawl.py` | every tab and sub-tab (read from the page): console errors, failed requests, layout wider than the window |
 | `e2e/flows.py` | what people do in the platform's tabs (team chat, logs export, configuration, monitoring, admin) |
-| `e2e/tab_access_check.py` | tabs hidden per person, applied at once |
+| `e2e/tab_access_check.py` | tabs turned off per person (the Tabs dialog in User Management), applied at once and refused by the server |
+| `e2e/split_terminal_ui.py` | several terminals in one Connect tab (split, zoom, resize, typing in all panes) |
 | `e2e/motion.py` | every tab's sub-tab bar starts at the same place (no jump when switching tabs) |
 | `e2e/product_suites.sh` | optional: a product's own suites, sourced by `run_all.sh` |
 | `perf.py` | tab switch times and long tasks |

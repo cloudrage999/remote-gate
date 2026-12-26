@@ -18,7 +18,7 @@ A multi-user web application: Remote Gate gives people one controlled way into s
 | User accounts and password hashes | PostgreSQL | bcrypt hashes, no plaintext; password history of 5 |
 | Server and service credentials entered in the UI | PostgreSQL | Fernet-encrypted with `ENCRYPTION_KEY`; masked when read back to the browser |
 | Sessions, one-time tickets, lockout counters | Redis | Random opaque tokens, TTLs, bound to IP |
-| Infrastructure secrets (DB, Redis, Grafana passwords, encryption key) | `docker/secrets/`, `.env` on the server | Generated on the server at install, never shipped by default, file mode restricted, `./manage.sh secrets-check` fails if a shipped default is still in use |
+| Secrets of the stack (DB, Redis, Grafana passwords, encryption key) | `docker/secrets/`, `.env` on the server | Generated on the server at install, never shipped by default, file mode restricted, `./manage.sh secrets-check` fails if a shipped default is still in use |
 | Backups | `backups/` and any off-server copy | AES-256 encrypted, checksummed and signed; passphrase kept off the server |
 | Browser to server | network | TLS 1.2/1.3 only, via nginx on 443 |
 
@@ -66,7 +66,7 @@ A multi-user web application: Remote Gate gives people one controlled way into s
 - A user only sees and controls their own sessions, files and workspace items; sharing in the Team workspace is explicit (groups, library publishing) and recorded.
 - Users are placed on a backend slot; a slot can only act on sessions it owns.
 - Admin actions on accounts (create, edit, role change, reset password, deactivate, delete) each write an audit event.
-- Tab access (Admin Panel) decides which main tabs a person is offered; it is a visibility setting, not a permission: what a person may do stays governed by the role and per-feature rights (Remote Access grants, project roles). Changes are audited (user_tabs_changed); administrators cannot be restricted.
+- Per-person tabs (Admin Panel › User Management › Tabs) decide which main tabs a person can use. The server refuses the requests of a tab that is off (`TabGuard`: Connect owns `/api/remote`), so turning Connect off for someone also stops new terminals, files and desktops for them. What a person may do inside a tab stays governed by the role and the per-server grants. Changes are audited (user_tabs_changed); administrators cannot be restricted.
 
 
 ## Network, TLS and web protections
@@ -103,7 +103,7 @@ Besides these named events, every change request (POST, PUT, PATCH or DELETE und
 | `login_failed`, `login_locked_out` | Wrong password, lockout | admins only |
 | `password_changed`, `password_reset_by_admin`, `admin_password_reset_cli` | Password changes and resets | user (own change), admins |
 | `user_created`, `user_updated`, `user_role_changed`, `user_deactivated`, `user_deleted` | Account administration | admins only |
-| `config_changed` | System configuration | admins |
+| `config_changed` | A setting changed (Configuration › Settings) | admins |
 | `logout`, `remote_session_*` | Sign-out, Remote Access session open and close | the user, admins |
 
 Every event also carries the request's **correlation id** (the `X-Request-ID` the browser or a proxy sent, or a new one; returned in every response), and optionally a category, target, outcome and session id, so related events can be found together.

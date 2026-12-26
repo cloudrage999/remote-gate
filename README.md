@@ -10,7 +10,7 @@ Built on [App Base](docs/ARCHITECTURE.md) (FastAPI, React and TypeScript, Postgr
 
 | | |
 |---|---|
-| Connect | terminals (SSH) and files (SFTP) of Linux servers of any distribution, Windows (RDP) and VNC desktops, in browser tabs; drag and drop between your computer, a server and another server |
+| Connect | terminals (SSH) and files (SFTP) of Linux servers of any distribution, Windows (RDP) and VNC desktops, in browser tabs; up to 8 terminals side by side in one tab (split, zoom, move with the keyboard, optionally type in all of them at once); drag and drop between your computer, a server and another server |
 | Servers | the inventory, with jump hosts and host-key approval; Linux servers are also monitored over SSH with nothing installed on them: CPU, memory, disk, processes, services, logs, alerts |
 | Access | a grant per person and machine: Terminal, Desktop, Files, Drop files, Clipboard, optionally until a date; networks for everyone and per person |
 | Sessions | every session with who, which machine, from where, how long and how it ended; live sessions with End; recordings played back in the browser |
@@ -23,7 +23,7 @@ Built on [App Base](docs/ARCHITECTURE.md) (FastAPI, React and TypeScript, Postgr
 </tr>
 <tr>
 <td><img src="docs/images/rg_servers.png" alt="Servers: the inventory, with CPU, memory and disk for Linux servers"></td>
-<td><img src="docs/images/home.png" alt="Home"></td>
+<td><img src="docs/images/rg_split.png" alt="Three terminals side by side, typing in all of them"></td>
 </tr>
 </table>
 

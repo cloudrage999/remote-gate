@@ -23,13 +23,15 @@ export interface ProductTab {
   component: string
   /** Pass `active` to the component (for tabs that pause their polling while hidden). */
   wantsActive?: boolean
+  /** One line saying what the tab is for, shown where an administrator turns tabs on and off for a person. */
+  hint?: string
 }
 
 const gate = () => import('@/features/gate/tabs')
 
 /** The product's own tabs, shown after Home in this order. */
 export const PRODUCT_TABS: ProductTab[] = [
-  { id: 'connect', label: 'Connect', icon: Network, letter: 'r', load: gate, component: 'ConnectTab' },
+  { id: 'connect', label: 'Connect', icon: Network, letter: 'r', load: gate, component: 'ConnectTab', hint: 'Terminals, files and desktops shared with them' },
   { id: 'servers', label: 'Servers', icon: Server, letter: 's', adminOnly: true, load: gate, component: 'ServersTab', wantsActive: true },
   { id: 'access', label: 'Access', icon: KeyRound, letter: 'x', adminOnly: true, load: gate, component: 'AccessTab' },
   { id: 'sessions', label: 'Sessions', icon: History, letter: 'e', adminOnly: true, load: () => import('@/features/gate/Sessions'), component: 'SessionsTab' },
@@ -42,7 +44,7 @@ const GateSettings = () => createElement(Suspense, { fallback: null }, createEle
  *  Loaded lazily, like a tab. */
 export const PRODUCT_HOME: (() => Promise<{ default: ComponentType }>) | null = null
 
-/** Optional: the product's own sections in Configuration (administrators), shown before System and Infrastructure secrets. */
+/** Optional: the product's own sections in Configuration (administrators), shown before Settings and Secrets. */
 export const PRODUCT_SETTINGS: { id: string; label: string; icon: LucideIcon; Component: ComponentType }[] = [
   { id: 'servers', label: 'Servers', icon: Server, Component: GateSettings },
 ]

@@ -8,7 +8,7 @@ It is built on the App Base platform. Everything in the other pages of `docs/` (
 
 | Tab | Who | What |
 |---|---|---|
-| Connect | everyone | the machines shared with you: Terminal, Files, Desktop buttons per machine; sessions open as tabs beside the list |
+| Connect | everyone | the machines shared with you: Terminal, Files, Desktop buttons per machine; sessions open as tabs beside the list; a terminal tab can be split into up to 8 terminals side by side (any machine you have Terminal on), with zoom, keyboard moves between panes and optional typing in all panes at once |
 | Servers | administrators | the inventory: Linux servers over SSH (also monitored: CPU, memory, disk, processes, services, logs, alerts), Windows (RDP) and VNC machines (reached only), jump hosts, host-key approval |
 | Access | administrators | who may reach which machine and how (the grant matrix), networks for everyone and per person, live sessions with End |
 | Sessions | administrators | the history of every session (who, which machine, from where, how long, how it ended, bytes in and out) with filters, and the recording when one was kept |
@@ -51,6 +51,12 @@ The machine's name is resolved once per connection. Every address it resolves to
 | Desktop sessions | when recordings are on: the gateway's protocol stream, replayed in the Sessions tab with the same client that draws live desktops |
 
 Recordings are kept for `keep_recordings_days` (default 30) and then deleted; the history rows stay. The opening of every session is written to the audit log before the session starts; with the default policy a session does not open when its opening cannot be stored in the database or the local audit spool.
+
+## Several terminals in one tab
+
+A terminal session tab is a workspace of panes (`frontend-src/src/features/remote/TerminalWorkspace.tsx`): split right or down, nested, up to 8; each pane is a normal terminal (its own ticket, access check, re-checks and audit events), so splitting gives nothing that opening the terminals one by one would not. Panes are placed from a split tree but rendered as siblings with stable keys, so splitting, closing or zooming never reconnects the terminals that stay.
+
+Typing in all panes is done in the browser: the keys of a synced pane are sent to every connected synced pane over each pane's own connection. The server sees separate sessions, each with the person's own rights; a pane whose access was removed is closed as usual and drops out. It is off by default, marked in red while on, and every pane can be taken out.
 
 ## Product code
 

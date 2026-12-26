@@ -172,7 +172,7 @@ If Docker was installed in this run and your user is not yet in the `docker` gro
 - Import `docker/certs/ca.crt` into the browsers of your users (or install the company certificate) so that no certificate warning appears.
 - Copy the secrets archive off the server, and write down `BACKUP_PASSPHRASE` and `ENCRYPTION_KEY` somewhere other than this server (see the Backup and DR guide).
 
-> **Note.** Multi-factor sign-in: after the install, decide whether to require it (Administration › Users › "Multi-factor sign-in required for", or `MFA_REQUIRED` in Configuration › System). Set it up for your own admin account first. The database columns are part of the baseline schema (`backend/schema.sql`).
+> **Note.** Multi-factor sign-in: after the install, decide whether to require it (Administration › Users › "Multi-factor sign-in required for", or "Two-step sign-in required for" in Configuration › Settings). Set it up for your own admin account first. The database columns are part of the baseline schema (`backend/schema.sql`).
 
 
 ### Seeding a new server with your current data
@@ -318,9 +318,9 @@ Migrations only move forward, so after a rollback the old code must work with th
 | Locked out of the admin login | `./manage.sh reset-admin` (type RESET); it touches only the admin account. `./manage.sh login-check <user>` explains why a login fails. |
 
 
-### Infrastructure secrets (status only, by design)
+### Secrets of the stack (status only, by design)
 
-- Configuration › Infrastructure secrets shows, for each secret (database password, Redis password, `ENCRYPTION_KEY`, backup passphrase, Grafana admin password), who uses it, where the backend reads it from, its length, a short fingerprint and a status: ok, WEAK (shorter than 16 characters, a known default or a common password) or "n/a here" when the backend cannot see it.
+- Configuration › Secrets shows, for each secret (database password, Redis password, `ENCRYPTION_KEY`, backup passphrase, Grafana admin password), who uses it, where the backend reads it from, its length, a short fingerprint and a status: ok, WEAK (shorter than 16 characters, a known default or a common password) or "n/a here" when the backend cannot see it.
 - They cannot be edited in the web page on purpose: the application needs them before it can reach its own database, and a page that could rewrite its own database and Redis passwords would also need control over the other containers. They are changed on the server.
 - Changing them: `docker/secretsctl.sh list` (length and fingerprint), `docker/secretsctl.sh check` (missing, default, weak or unreadable), `docker/secretsctl.sh rotate redis_password|grafana_admin_password` (writes a new value to `docker/.env`, renders `docker/secrets/` and recreates only the containers that use it), `docker/rotate-db-password.sh` for the database password. `ENCRYPTION_KEY` is never rotated by these scripts: changing it would make stored credentials unreadable.
 
@@ -382,10 +382,10 @@ Configuration is layered; each layer has one owner.
 | Layer | Holds | Where | Changed by |
 |---|---|---|---|
 | 1 Release | image version, compose profiles, slot policy | docker/.env | operator on the host |
-| 2 Infrastructure secrets | Postgres/Redis passwords, ENCRYPTION_KEY, tokens, Grafana admin, backup passphrase | docker/.env (mode 600) → docker/secrets/* (Docker secrets) | secretsctl.sh, rotate-db-password.sh |
+| 2 Secrets of the stack | Postgres/Redis passwords, ENCRYPTION_KEY, tokens, Grafana admin, backup passphrase | docker/.env (mode 600) → docker/secrets/* (Docker secrets) | secretsctl.sh, rotate-db-password.sh |
 | 3 Sizing | memory/CPU limits per container | managed block in docker/.env | resourcectl.sh apply |
 | 4 Build / network | proxy CA, package mirror | docker/ca/*.crt, PIP_INDEX_URL | operator, build host only |
-| 5 Application settings | captcha, MFA policy, session rules, polling, retention | PostgreSQL table app_config (secrets Fernet-encrypted) | web UI → Configuration → System |
+| 5 Application settings | MFA policy, captcha, storage limits, backups, audit retention | PostgreSQL table app_config (secrets Fernet-encrypted) | web UI → Configuration → Settings |
 | 6 Stored credentials | Remote Access and Infrastructure server logins | PostgreSQL, Fernet-encrypted | administrators, in the web UI |
 
 
