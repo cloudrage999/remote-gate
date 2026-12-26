@@ -51,7 +51,7 @@ An operator with shell access on the server can read every secret and change the
 | I1 | Reading stored credentials | 3 | Fernet encryption with `ENCRYPTION_KEY`, never returned to the browser (masked) | the key sits on the same host |
 | I2 | Reading backups | 5 | AES-256 with a passphrase kept off the server, PBKDF2 600,000 iterations, signed manifest | a passphrase stored next to the backups |
 | I3 | Listening on the wire | 1 | TLS 1.2/1.3 only; HSTS available once a trusted certificate is installed | traffic inside the Docker network is not encrypted (it does not leave the host) |
-| I4 | An ordinary user reading admin data | 2 | admin routes refused server-side (`deps.require_admin`); hidden tabs are visibility only | product routes must use the same dependency |
+| I4 | An ordinary user reading admin data | 2 | admin routes refused server-side (`deps.require_admin`); the API of a tab turned off for a person refused too (`TabGuard`) | product routes must use the same dependency |
 | D1 | Flooding the server | 1 | nginx body limits per route, rate limits, Redis `noeviction` with a memory cap, per-user library quota | no protection against a determined network-level flood |
 | D2 | One heavy user slowing others | 2 | several backend slots; long-lived work in background tasks | users are not rebalanced between slots after sign-in |
 | E1 | An ordinary user becoming admin | 2 | role is read from the server session, rewritten in every live session when an admin changes it; no client-side role trust | — |

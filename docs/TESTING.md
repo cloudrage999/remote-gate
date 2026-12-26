@@ -37,7 +37,7 @@ bash testkit/stack.sh up
 bash testkit/e2e/run_all.sh        # one line per suite, logs in /tmp/e2e/logs
 ```
 
-`e2e/crawl.py` opens every tab and sub-tab and fails on console errors, failed requests or layout wider than the window. `e2e/flows.py` does what people do in the platform tabs. `mfa_ui_check.py`, `remote_access_check.py` and `sim_ssh_check.py` exercise two-step sign-in and Remote Access against the simulated SSH server and the guacd stand-in (`testkit/sim/fakeguacd.py`). See [`testkit/README.md`](../testkit/README.md).
+`e2e/crawl.py` opens every tab and sub-tab and fails on console errors, failed requests or layout wider than the window. `e2e/flows.py` does what people do in the platform tabs. `mfa_ui_check.py`, `remote_access_check.py` and `sim_ssh_check.py` exercise two-step sign-in and Remote Access against the simulated SSH server and the guacd stand-in (`testkit/sim/fakeguacd.py`). Remote Gate's own suites (`testkit/e2e/product_suites.sh`): `sessions_check.py` and `e2e/sessions_ui.py` (session history and recordings), `e2e/connect_ui.py` (terminal, files and desktop from Connect) and `e2e/split_terminal_ui.py` (several terminals in one tab: split, focus, resize, zoom, server per pane, typing in all panes, close, the 8-pane limit, nothing sticking out of a pane). `e2e/tab_access_check.py` covers the Tabs dialog and the server refusing a turned-off tab. See [`testkit/README.md`](../testkit/README.md).
 
 ## Install, update, backup and recovery
 

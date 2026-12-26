@@ -114,6 +114,10 @@ if not settings.is_production:
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
 from edge import ApiEdge  # noqa: E402
+# Tabs an administrator turned off for a person are refused by the server too, not only hidden in the app (tab_access.py).
+# Added before ApiEdge, so it runs inside it: a refused request still gets its correlation id and no-store headers.
+from tab_access import TabGuard  # noqa: E402
+app.add_middleware(TabGuard)
 app.add_middleware(ApiEdge, ip_of=_auth_mod.request_ip)       # no-store headers and the change audit for every /api response
 from slot_failover import SlotFailoverMiddleware  # noqa: E402
 app.add_middleware(SlotFailoverMiddleware)                     # self-heal when a backend slot dies (see slot_failover.py)

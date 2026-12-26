@@ -62,6 +62,27 @@ Connect opens the servers an administrator shared with you in the browser: a ter
 
 - Each session opens as a tab next to the list and keeps running while you look at another tab; the × on the tab closes it.
 - Terminal: click inside to type; Ctrl+Shift+V pastes. The Files button in the terminal toolbar opens the files of the same server beside it, and files dropped on the terminal are uploaded into the folder that panel shows.
+
+### Several terminals side by side
+
+![Three terminals in one session tab: web-01 on the left, web-01 and web-02 on the right, with typing in all panes on](images/rg_split.png)
+
+A terminal tab can hold up to 8 terminals, like a tiling terminal (Tilix, Terminator). Each one is an ordinary terminal session with its own access check and audit events; the session tab says how many it holds.
+
+| To | Button in the pane | Keys (in a terminal) |
+|---|---|---|
+| Split the pane, new terminal on the right | ◫ | Alt+Shift+R |
+| Split the pane, new terminal below | ⊟ | Alt+Shift+D |
+| Show one pane alone, and back (the others stay connected) | ⛶ | Alt+Shift+Z |
+| Close the pane (the neighbour takes its space) | × | Alt+Shift+X |
+| Move to the pane on the left, right, above or below | – | Alt+Shift+arrow |
+| Type into several terminals at once | Type in all panes (above the panes) | Alt+Shift+S |
+
+- Drag the bar between two panes to share the space differently (or focus it with Tab and use the arrow keys).
+- The menu at the top of a pane opens that pane on another server shared with you (a new session in the same place).
+- **Type in all panes**: what you type or paste in a synced pane is sent to every connected synced pane. The panes that receive it have a red frame, a red banner says how many, and the **in sync** button of a pane takes it out (it then says **alone**). Look at every pane before pressing Enter. It is off by default and stays per tab.
+- The folder button of a pane opens the files of that pane's server beside the panes; files dropped on a pane are uploaded there.
+
 - Files: browse, upload by dragging files in (with progress, and a question before an existing file is replaced), download with a double-click, create folders, rename and delete. The largest upload is shown under the list (2 GB by default).
 - Desktop (Windows / VNC): the picture scales to the window; click it to type. The toolbar has Ctrl+Alt+Del, a clipboard panel (paste text to send it, copy what the server put on its clipboard), full screen and the frame rate. Files dropped on the desktop appear in the product's drive inside the Windows session; copying files out of it is blocked.
 - Shortcut letters of the application are not taken from a terminal or desktop that has the keyboard, so every key reaches the server.
@@ -120,15 +141,34 @@ Adding a Windows machine: choose Windows, tick Remote Desktop (RDP), fill the ho
 - Play shows the recording when one was kept (recordings on, within the retention period): for a terminal what the screen showed, never the keystrokes. Watching a recording is written to the audit log.
 - Live now lists the sessions open right now, with End.
 
-## Configuration tab: system settings and infrastructure secrets
+## Configuration (administrators)
 
-![Configuration › System: every runtime setting with its effective value](images/cfg_system.png)
+Configuration has three sections: **Servers** (remote sessions on or off, recordings and how long they are kept, the access-check grace period, the audit policy, actions on monitored servers; see [PRODUCT.md](PRODUCT.md)), **Settings** and **Secrets**.
 
-![Configuration > Infrastructure secrets: status only, never values](images/cfg_secrets.png)
+### Settings
 
-- Configuration > System lists every runtime setting (session rules, MFA policy, captcha, backup retention, audit retention, workspace quotas and so on) with its effective value, where it comes from (default, environment or database), who changed it last and when it applies. Use the pencil to change one.
-- Every value is validated on the server before it is stored: a number must be a whole number inside its allowed range, a switch must be true or false, an unknown key is refused. A refused value shows the reason in a message and nothing is saved. Secret settings (such as the captcha secret key) are stored encrypted, shown empty and never returned.
-- A saved value is stored in the database, written to the audit log (event "config changed", warning level), announced to the other admins and applied on every backend; the note after saving says when ("at once", "on the next backup run" and so on). The "N/N backends in sync" chip and the Verify on all backends button compare a fingerprint of the settings on every backend process: if one is behind, the chip turns amber.
+![Configuration › Settings: the settings in plain words, in groups, with their value and a Change button](images/cfg_system.png)
+
+The settings an administrator may change while the application runs, in four groups:
+
+| Group | Setting | Default |
+|---|---|---|
+| Sign-in | Two-step sign-in required for: nobody, administrators, or everyone | nobody |
+| | hCaptcha site key and secret key: empty uses the built-in picture captcha after failed sign-ins | empty |
+| Team Workspace storage | Storage per person; largest shared file | 10,240 MB; 64 MB |
+| Backups | Time between automatic backups; recent backups kept; daily and manual backups kept for; backups made before updates kept; size limit of all backups | 6 hours; 8; 30 days; 5; 50 GB |
+| Audit log | Audit events kept for | 90 days |
+
+- Each row says what the setting does, its current value, whether it is still the default, when a change takes effect and who changed it last. The small grey name (for example `BACKUP_INTERVAL_HOURS`) is the setting's technical name.
+- **Change** opens a dialog made for the kind of value: a choice, a number with its unit and allowed range (a value outside it cannot be saved), a line of text, or a secret (never shown again once saved). **Use the default** puts the default back.
+- A saved value is checked again on the server, stored in the database, written to the audit log, announced to the other administrators and applied on every backend within about a second. **Check all backends** confirms that every running backend uses the current values.
+- Install settings are not here: the database and Redis addresses, the host name, TLS certificates and resource sizes are set on the server (`docker/.env`, `./manage.sh`), because the application needs them before it can start and a wrong value could not be fixed from this page. See [Configuration](CONFIGURATION.md).
+
+### Secrets
+
+![Configuration › Secrets: status only, never values](images/cfg_secrets.png)
+
+The passwords and keys of the stack (database password, Redis password, encryption key, backup passphrase, Grafana administrator password): for each, which services use it, whether this backend can see it, its length, a short fingerprint to check that every service holds the same one, whether it looks weak, and the command that changes it on the server. Values are never shown.
 
 ## Admin Panel (administrators)
 
@@ -137,14 +177,16 @@ Adding a Windows machine: choose Windows, tick Remote Desktop (RDP), fill the ho
 - Create, edit, deactivate and delete users; set the role to User or Admin. A role change applies at once to the person's open sessions: their tabs appear or disappear without a new sign-in and the change is written to the audit log.
 - An admin password reset forces the person to choose a new password at the next sign-in and ends all their sessions. Deactivating a user ends their sessions immediately.
 - Administrators can be signed in on many computers; their sign-ins and those of other administrators are visible in the Logs tab.
-- Tab access: a grid of people and main tabs; a click hides or shows one tab for one person, saved at once and applied in their open sessions (the screen moves to a tab they have). Administrators always see every tab, and one tab always stays visible.
+- **Tabs**: the Tabs button in a person's row (also in the row's right-click menu) opens a switch for each main tab they may be given. Save applies at once in their open sessions (the screen moves to a tab they still have) and the server refuses the requests of a tab that is off. The button shows how many tabs are off. Home is always on, administrators always have every tab, and one tab always stays on.
+
+![Tabs of one person: a switch per tab](images/admin_tabs.png)
 
 ## Logs
 
 ![Logs: the audit trail with newer/older paging](images/logs.png)
 
 - Everyone sees their own events: sign-ins (with IP), "signed in from another system" notices, remote sessions, password changes and logouts.
-- Administrators see every user's events, including failed sign-ins and lockouts, user changes (created, updated, role changed, deactivated, deleted), System Configuration changes and the sign-ins of other administrators.
+- Administrators see every user's events, including failed sign-ins and lockouts, user changes (created, updated, role changed, deactivated, deleted), changes to the settings and the sign-ins of other administrators.
 - Choose to show the last 10, 20, 50 or 100 entries; Newer / Older buttons page through the history.
 
 ## Personalise, profile, tour and language

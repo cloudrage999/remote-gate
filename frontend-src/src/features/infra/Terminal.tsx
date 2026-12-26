@@ -32,7 +32,18 @@ export function Row({ cells, lh }: { cells: Cell[]; lh: number }) {
 }
 
 /** The SSH terminal view: connects only when the person presses Connect, and closes when the view goes away. */
-export function TerminalView({ serverId, serverName, remote = false, autoConnect = false, height, actions }: { serverId: number; serverName: string; remote?: boolean; autoConnect?: boolean; height?: string; actions?: ReactNode }) {
+/** Optional hooks for a terminal inside a split workspace (features/remote/TerminalWorkspace.tsx): `fill` fills its pane,
+ *  `compact` shortens the header to the server name, `route` receives what the person types or pastes instead of this
+ *  terminal sending it (synchronised input), `register` gets this terminal's sender while it is connected (null otherwise),
+ *  `onShortcut` sees every key first (return true when it handled it), `onFocusPane` is called when the terminal gets focus. */
+export interface TerminalHooks {
+  fill?: boolean; compact?: boolean; route?: (s: string) => void; register?: (send: ((s: string) => void) | null) => void
+  onShortcut?: (e: React.KeyboardEvent) => boolean; onFocusPane?: () => void
+  /** compact header: shown in place of the server's name (for example a server picker) */
+  nameSlot?: ReactNode
+}
+
+export function TerminalView({ serverId, serverName, remote = false, autoConnect = false, height, actions, fill, compact, route, register, onShortcut, onFocusPane, nameSlot }: { serverId: number; serverName: string; remote?: boolean; autoConnect?: boolean; height?: string; actions?: ReactNode } & TerminalHooks) {
   const frameEl = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const measure = useRef<HTMLSpanElement>(null)
@@ -52,7 +63,7 @@ export function TerminalView({ serverId, serverName, remote = false, autoConnect
 
   const fit = useCallback(() => {
     const el = box.current, m = measure.current
-    if (!el || !m) return
+    if (!el || !m || !el.clientWidth || !el.clientHeight) return   // hidden (another tab or a zoomed pane): keep the size it had
     const cw = m.getBoundingClientRect().width / 10, ch = Math.round(fontSize * 1.32)
     if (!cw || !ch) return
     setCell((c) => (c.w === cw && c.h === ch ? c : { w: cw, h: ch }))
@@ -97,7 +108,7 @@ export function TerminalView({ serverId, serverName, remote = false, autoConnect
       scr.current = new Screen(scr.current.cols, scr.current.rows)
       fit()
       const { ticket } = remote
-        ? await apiFetch<{ ticket: string }>(`/api/remote/servers/${serverId}/ticket`, { method: 'POST', body: { protocol: 'ssh', width: scr.current.cols * 9, height: scr.current.rows * 18 } })
+        ? await apiFetch<{ ticket: string }>(`/api/remote/servers/${serverId}/ticket`, { method: 'POST', body: { protocol: 'ssh', width: Math.max(320, scr.current.cols * 9), height: Math.max(240, scr.current.rows * 18) } })   // the real size follows right after opening (resize); a small pane still gets a ticket
         : await apiFetch<{ ticket: string }>(`/api/infra/servers/${serverId}/terminal-ticket`, { method: 'POST' })
       if (my !== gen.current) return              // unmounted or reconnected while the ticket was on its way: open nothing
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -123,7 +134,12 @@ export function TerminalView({ serverId, serverName, remote = false, autoConnect
     }
   }
   const send = (s: string) => { if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(new TextEncoder().encode(s)) }
+  const input = (s: string) => (route ? route(s) : send(s))        // what the person types: here, or to every synced pane
+  const registerRef = useRef(register); registerRef.current = register
+  useEffect(() => { registerRef.current?.(state === 'open' ? send : null) }, [state])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => registerRef.current?.(null), [])
   const onKey = (e: React.KeyboardEvent) => {
+    if (onShortcut?.(e)) { e.preventDefault(); e.stopPropagation(); return }
     if (state !== 'open') return
     e.stopPropagation()                                   // keys go to the shell, not to the app's shortcuts
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'C' || e.key === 'V')) return     // copy / paste shortcuts stay the browser's
@@ -133,7 +149,7 @@ export function TerminalView({ serverId, serverName, remote = false, autoConnect
       setBack((b) => Math.max(0, Math.min(scr.current.scrollback.length, b + (e.key === 'PageUp' ? step : -step)))); return
     }
     const seq = keyToSeq(e, scr.current.appKeys)
-    if (seq != null) { e.preventDefault(); setBack(0); send(seq) }
+    if (seq != null) { e.preventDefault(); setBack(0); input(seq) }
   }
   const s = scr.current
   // the visible rows: live screen, or a window into scrollback + screen when scrolled back (main screen only)
@@ -147,31 +163,32 @@ export function TerminalView({ serverId, serverName, remote = false, autoConnect
   const under = s.cursor && !hist && state === 'open' ? s.lines[s.y]?.[s.x] : undefined
 
   return (
-    <div ref={frameEl} className={cn('space-y-2', full && 'flex h-screen flex-col bg-surface p-3')}>
-      <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
-        <TerminalSquare className="h-4 w-4" aria-hidden />
-        <span>Interactive shell on <b className="text-gray-800">{serverName}</b>. Every session is written to the audit log.</span>
-        <span className="ms-auto flex items-center gap-2">
+    <div ref={frameEl} className={cn(fill && !full ? 'flex h-full min-h-0 flex-col gap-1.5' : 'space-y-2', full && 'flex h-screen flex-col bg-surface p-3')}>
+      <div className={cn('flex flex-wrap items-center gap-2 text-xs text-gray-500', compact && 'min-w-0 gap-1.5')}>
+        <TerminalSquare className="h-4 w-4 shrink-0" aria-hidden />
+        {compact ? (nameSlot ?? <b className="min-w-0 truncate text-gray-800" title={serverName}>{serverName}</b>)
+          : <span>Interactive shell on <b className="text-gray-800">{serverName}</b>. Every session is written to the audit log.</span>}
+        <span className={cn('ms-auto flex items-center gap-2', compact && 'min-w-0 flex-wrap justify-end gap-1')}>
           {actions}
-          <span className="inline-flex items-center rounded-lg border border-border" role="group" aria-label="Text size">
+          {!compact && <><span className="inline-flex items-center rounded-lg border border-border" role="group" aria-label="Text size">
             <button type="button" className="rounded-s-lg px-1.5 py-1 hover:bg-muted disabled:opacity-40" disabled={fontSize <= 10} onClick={() => setFontSize((n) => n - 1)} title="Smaller text" aria-label="Smaller text"><Minus className="h-3 w-3" /></button>
             <span className="w-7 text-center text-[11px] tabular-nums text-gray-600" aria-live="polite">{fontSize}</span>
             <button type="button" className="rounded-e-lg px-1.5 py-1 hover:bg-muted disabled:opacity-40" disabled={fontSize >= 22} onClick={() => setFontSize((n) => n + 1)} title="Larger text" aria-label="Larger text"><Plus className="h-3 w-3" /></button>
           </span>
-          <Button size="sm" variant="outline" onClick={() => void toggleFull()} title={full ? 'Leave full screen (Esc)' : 'Full screen (F11)'} aria-label={full ? 'Leave full screen' : 'Full screen'}>{full ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}</Button>
-          {state === 'open' && <span className="inline-flex items-center gap-1 font-bold text-emerald-600"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />connected</span>}
+          <Button size="sm" variant="outline" onClick={() => void toggleFull()} title={full ? 'Leave full screen (Esc)' : 'Full screen (F11)'} aria-label={full ? 'Leave full screen' : 'Full screen'}>{full ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}</Button></>}
+          {state === 'open' && <span className="inline-flex items-center gap-1 font-bold text-emerald-600" title="connected"><span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />{compact ? <span className="sr-only">connected</span> : 'connected'}</span>}
           {state === 'open'
-            ? <Button size="sm" variant="outline" onClick={() => ws.current?.close()}><Plug className="h-3.5 w-3.5" />Disconnect</Button>
-            : <Button size="sm" onClick={connect} disabled={state === 'connecting'}><PlugZap className="h-3.5 w-3.5" />{state === 'connecting' ? 'Connecting…' : state === 'closed' ? 'Reconnect' : 'Connect'}</Button>}
+            ? <Button size="sm" variant="outline" onClick={() => ws.current?.close()} aria-label="Disconnect" title="Disconnect" className={cn(compact && 'h-7 px-1.5')}><Plug className="h-3.5 w-3.5" />{!compact && 'Disconnect'}</Button>
+            : <Button size="sm" onClick={connect} disabled={state === 'connecting'} className={cn(compact && 'h-7 px-2')}><PlugZap className="h-3.5 w-3.5" />{state === 'connecting' ? (compact ? '…' : 'Connecting…') : state === 'closed' ? 'Reconnect' : 'Connect'}</Button>}
         </span>
       </div>
       {msg && <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">{msg}</div>}
       <div ref={box} tabIndex={0} data-keyboard-capture onKeyDown={onKey} aria-label="Terminal" onWheel={onWheel}
-        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-        onPaste={(e) => { e.preventDefault(); setBack(0); send(e.clipboardData.getData('text')) }}
-        style={{ ...(full ? {} : height ? { height } : {}), fontFamily: FONT, fontSize, background: BG, color: FG, fontVariantLigatures: 'none', fontKerning: 'none' }}
+        onFocus={() => { setFocused(true); onFocusPane?.() }} onBlur={() => setFocused(false)}
+        onPaste={(e) => { e.preventDefault(); setBack(0); input(e.clipboardData.getData('text')) }}
+        style={{ ...(full || fill ? {} : height ? { height } : {}), fontFamily: FONT, fontSize, background: BG, color: FG, fontVariantLigatures: 'none', fontKerning: 'none' }}
         className={cn('scheme-light terminal-screen relative select-text overflow-hidden rounded-xl border border-slate-700 px-2.5 py-2 antialiased shadow-inner outline-none focus:ring-2 focus:ring-sky-500/60',
-          full ? 'min-h-0 flex-1' : !height && 'h-[min(62vh,560px)]')}>
+          full || fill ? 'min-h-0 flex-1' : !height && 'h-[min(62vh,560px)]')}>
         <span ref={measure} aria-hidden className="invisible absolute whitespace-pre" style={{ fontFamily: FONT, fontSize }}>0123456789</span>
         {state === 'idle' ? (
           <div className="grid h-full place-items-center text-center text-sm text-slate-400">Press <b className="mx-1 text-slate-200">Connect</b> to open a shell. Click inside to type; Ctrl+Shift+V pastes, Ctrl+Shift+C copies the selection, Shift+PgUp scrolls back, F11 full screen.</div>
