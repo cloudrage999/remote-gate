@@ -25,7 +25,7 @@ import stat as statmod
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, WebSocket
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, WebSocket
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -33,6 +33,7 @@ from auth import get_current_user
 from deps import require_admin
 
 from . import api as A
+from . import commands as C
 from . import sessions as S
 from . import engine as E
 from .transport import TransportError
@@ -200,10 +201,42 @@ class TicketIn(BaseModel):
     dpi: int = Field(default=96, ge=48, le=384)
 
 
+async def _require_logged(user: Dict[str, Any], sid: int, protocol: str, request: Optional[Request] = None):
+    """_require, and a refused attempt is kept: a row in the session history (outcome "denied") and an audit entry."""
+    try:
+        return await _require(user, sid, protocol)
+    except HTTPException as e:
+        d = e.detail if isinstance(e.detail, dict) else {"message": str(e.detail)}
+        why = str(d.get("message") or d.get("code") or e.status_code)
+        A.audit(user, "remote_session_denied", f"{protocol} to server {sid}: {why}", "warning", category="session", outcome="denied")
+        await S.denied(user, sid, protocol, why, S.client_ip(request) if request is not None else "")
+        raise
+
+
+@router.get("/commands")
+async def command_history(server_id: Optional[int] = Query(None), q: str = Query("", max_length=200), limit: int = Query(200, ge=1, le=2000),
+                          unique: bool = Query(False), user=Depends(get_current_user)):
+    """Your own command lines from remote terminals, newest first (unique: the newest use of each distinct command)."""
+    if A._store is None:
+        raise HTTPException(503, "Remote access is not available")
+    return {"commands": await C.history(A.St(), user, server_id=server_id, q=q, limit=limit, unique=unique)}
+
+
+@router.get("/admin/commands")
+async def command_history_all(user_id: Optional[int] = Query(None), server_id: Optional[int] = Query(None), q: str = Query("", max_length=200),
+                              limit: int = Query(500, ge=1, le=2000), user=Depends(require_admin)):
+    """Administrators: everybody's command lines (or one person's), newest first."""
+    if A._store is None:
+        raise HTTPException(503, "Remote access is not available")
+    return {"commands": await C.history(A.St(), user, everybody=True, user_id=user_id, server_id=server_id, q=q, limit=limit)}
+
+
 @router.post("/servers/{sid}/ticket")
-async def ticket(sid: int, body: TicketIn, user=Depends(get_current_user)):
-    server, _ = await _require(user, sid, body.protocol)
+async def ticket(sid: int, body: TicketIn, request: Request, user=Depends(get_current_user)):
+    server, _ = await _require_logged(user, sid, body.protocol, request)
     if body.protocol == "ssh" and not server.get("host_key"):
+        A.audit(user, "remote_session_denied", f"ssh to {server.get('name')}: host key not approved", "warning", category="session", outcome="denied")
+        await S.denied(user, sid, body.protocol, "the SSH host key is not approved yet", S.client_ip(request))
         raise A.err(409, "hostkey_new", "This server's SSH host key has not been approved yet")
     r = A.R()
     if r is None:
@@ -228,15 +261,24 @@ async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any
                       stats: Optional[Dict[str, int]] = None, record: bool = False) -> None:
     stats = stats if stats is not None else {}
     rec = S.TerminalRecorder(sess, cols, rows, f"{user.get('username')} on {server.get('name')}") if record and sess else None
+    # the command lines typed here become the person's history (infra/commands.py; never what is typed at a password prompt)
+    pending: List["asyncio.Task[None]"] = []
+
+    def keep(line: str, edited: bool) -> None:
+        if A._store is not None:
+            pending.append(asyncio.create_task(C.save(A.St(), sess, user, server, line, edited)))
+    cmds = C.CommandLog(keep)
     try:
         tr = E.make_transport(server, server.get("_jump"))
     except TransportError as e:
+        stats["error"] = e.message
         await ws.send_text(json.dumps({"type": "error", "message": e.message}))
         return
     try:
         try:
             proc = await tr.open_shell(cols, rows)
         except TransportError as e:
+            stats["error"] = e.message
             await ws.send_text(json.dumps({"type": "error", "message": e.message}))
             return
 
@@ -246,6 +288,7 @@ async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any
                 if not data:
                     break
                 stats["out"] = stats.get("out", 0) + len(data)
+                cmds.shown(data)
                 if rec:
                     rec.output(data)
                 await ws.send_bytes(data)
@@ -259,6 +302,10 @@ async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any
                     break
                 if msg.get("bytes") is not None:
                     stats["in"] = stats.get("in", 0) + len(msg["bytes"][:65536])
+                    try:
+                        cmds.typed(msg["bytes"][:65536])
+                    except Exception:
+                        pass                                # the history never breaks a session
                     proc.stdin.write(msg["bytes"][:65536])
                 elif msg.get("text"):
                     try:
@@ -277,6 +324,7 @@ async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any
             except Exception:
                 pass
     except Exception as e:
+        stats["error"] = str(e)[:200]
         try:
             await ws.send_text(json.dumps({"type": "error", "message": str(e)[:300]}))
         except Exception:
@@ -284,6 +332,8 @@ async def ssh_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, Any
     finally:
         if rec:
             rec.close()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
         await tr.close()
 
 
@@ -394,6 +444,7 @@ async def guac_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, An
     try:
         reader, writer = await asyncio.wait_for(asyncio.open_connection(host or "guacd", int(port or 4822)), 5)
     except Exception:
+        info.setdefault("stats", {})["error"] = "the desktop gateway is not reachable"
         await ws.send_text(enc("error", "The remote desktop gateway (guacd) is not reachable. An administrator must start it (docker compose service guacd).", "519").decode())
         return
     params = guac_params(server, protocol, info, bool(info.get("record")))
@@ -448,6 +499,7 @@ async def guac_session(ws: WebSocket, server: Dict[str, Any], user: Dict[str, An
         finally:
             down_task.cancel()
     except Exception as e:
+        info.setdefault("stats", {})["error"] = f"desktop session failed: {str(e)[:150]}"
         try:
             await ws.send_text(enc("error", f"Desktop session failed: {str(e)[:200]}", "512").decode())
         except Exception:
@@ -605,7 +657,11 @@ async def _guarded(ws: WebSocket, user: Dict[str, Any], server: Dict[str, Any], 
                     target=server.get("name"), outcome="denied", session_id=sess)
         elif not task.done():
             task.cancel()
-        await S.closed(sess, reason or "closed", stats.get("out", 0), stats.get("in", 0))
+        if not reason and stats.get("error"):
+            A.audit(user, "remote_session_failed", f"{what}: {stats['error']}", "warning", category="session",
+                    target=server.get("name"), outcome="failed", session_id=sess)
+        await S.closed(sess, reason or stats.get("error") or "closed", stats.get("out", 0), stats.get("in", 0),
+                       "ended" if reason else "failed" if stats.get("error") else "ok")
         A.audit(user, "remote_session_close", f"{what} after {int(time.monotonic() - started)} s", category="session",
                 target=server.get("name"), outcome="ended" if reason else "success", session_id=sess)
         if r is not None:
@@ -637,7 +693,7 @@ async def remote_ws(ws: WebSocket, sid: int, ticket: str = Query("")):
             await _guarded(ws, user, server, "ssh", lambda: ssh_session(ws, server, user, cols, rows, sess, stats, record),
                            sess, "terminal" if record else "", stats)
         else:
-            info.update(sess=sess, record=record, desktop_files=bool(g.get("desktop_files")), clipboard=bool(g.get("clipboard")))
+            info.update(sess=sess, record=record, stats=stats, desktop_files=bool(g.get("desktop_files")), clipboard=bool(g.get("clipboard")))
             await _guarded(ws, user, server, info["protocol"], lambda: guac_session(ws, server, user, info), sess, "desktop" if record else "", stats)
     finally:
         try:
@@ -732,8 +788,9 @@ def _sftp_err(e: Exception) -> HTTPException:
 
 
 @router.get("/servers/{sid}/files")
-async def list_files(sid: int, path: str = "~", user=Depends(get_current_user)):
-    server, _ = await _require(user, sid, "files")
+async def list_files(sid: int, request: Request, path: str = "~", user=Depends(get_current_user)):
+    # opening Files (the home folder) is an attempt like opening a session: a refusal is kept; browsing further is not repeated
+    server, _ = await (_require_logged(user, sid, "files", request) if path in ("~", "") else _require(user, sid, "files"))
     try:
         cl = await _sftp(server)
         p = await cl.realpath(".") if path in ("~", "") else _norm(path)

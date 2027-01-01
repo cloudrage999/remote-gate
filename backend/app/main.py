@@ -132,7 +132,7 @@ from workspace import api as _workspace_api, chat as _ws_chat, library as _ws_li
 app.include_router(_monitoring_api.router)      # polled by every open Monitoring tab: matched first
 app.include_router(_remote.ws_router)
 for _router in (_r_auth.router, _r_admin.router, _r_home.router, _grafana_access.router, _infra_api.router, _remote.router,
-                _remote.admin_router, _rsessions.router, _workspace_api.router, _ws_library.router, _ws_profile.router, _ws_quota.router, _ws_chat.router):
+                _remote.admin_router, _rsessions.router, _rsessions.mine_router, _workspace_api.router, _ws_library.router, _ws_profile.router, _ws_quota.router, _ws_chat.router):
     app.include_router(_router)
 
 os.makedirs("static", exist_ok=True)   # a fresh clone has no static folder; tests and local runs must still start

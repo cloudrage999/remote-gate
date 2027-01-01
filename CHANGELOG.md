@@ -2,6 +2,20 @@
 
 All notable changes to Remote Gate. Dates are release dates on `develop`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased (2027-01-01)
+
+### Added
+- **Refused attempts are kept**: a session or Files opening that is refused (no grant, outside the allowed networks, sessions off, host key not approved) is a row in the session history with the reason, and an audit entry. Sessions whose connection failed are marked failed.
+- **Connect › My activity**: your own sessions, refused attempts and file actions, with CSV export.
+- **Sessions › Audit**: everything done in remote access (sessions, refusals, file actions, recordings viewed, every change to servers, grants, networks and settings), filterable, with CSV export. The session history has outcome filters and CSV export too.
+- **Command history**: the command lines typed in remote terminals (never what is typed at a password prompt). In a terminal, **Ctrl+Shift+R** searches your own history and puts a command on the prompt without running it; **Sessions › Commands** shows everybody's, for administrators.
+
+### Fixed
+- A terminal ticket is asked for a size inside what the server accepts (a very large window was refused).
+
+### Changed (test kit)
+- The crawl comes back to tabs of a nested group that were hidden after a sibling was opened, instead of reporting them as unclickable.
+
 ## Unreleased
 
 ### Added
