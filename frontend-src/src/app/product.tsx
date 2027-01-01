@@ -1,6 +1,7 @@
 // The ONE file a product edits to become itself: its name, its mark, and the tabs it adds to the platform's own
 // (Home, Team Workspace, Monitoring, Configuration, Admin Panel, Logs). Everything else in the shell reads from here.
-import { createElement, lazy, Suspense, type ComponentType } from 'react'
+import { lazyLoad } from '@/lib/lazyLoad'
+import { createElement, Suspense, type ComponentType } from 'react'
 import { History, KeyRound, Network, Server, type LucideIcon } from 'lucide-react'
 
 export const PRODUCT = {
@@ -37,7 +38,7 @@ export const PRODUCT_TABS: ProductTab[] = [
   { id: 'sessions', label: 'Sessions', icon: History, letter: 'e', adminOnly: true, load: () => import('@/features/gate/Sessions'), component: 'SessionsTab' },
 ]
 
-const GateSettingsLazy = lazy(() => gate().then((m) => ({ default: m.GateSettings })))
+const GateSettingsLazy = lazyLoad(() => gate().then((m) => ({ default: m.GateSettings })))
 const GateSettings = () => createElement(Suspense, { fallback: null }, createElement(GateSettingsLazy))
 
 /** Optional: the product's own block at the top of Home (its "start here": recent work, favourites, quick actions).

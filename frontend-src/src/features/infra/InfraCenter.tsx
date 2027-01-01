@@ -1,5 +1,6 @@
 // Infrastructure Center (the Servers tab): every server at a glance, one click for the details.
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazyLoad } from '@/lib/lazyLoad'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { BellRing, Check, Cpu, KeyRound, MonitorSmartphone, HardDrive, Laptop, MemoryStick, Plus, Search, Server, Settings2, ShieldAlert, Trash2 } from 'lucide-react'
@@ -18,7 +19,7 @@ import { ServerPage } from './ServerPage'
 import { StateBadge } from './StateBadge'
 import { Spark } from './TimeChart'
 
-const RemoteTab = lazy(() => import('@/features/remote/RemoteTab').then((m) => ({ default: m.RemoteTab })))
+const RemoteTab = lazyLoad(() => import('@/features/remote/RemoteTab').then((m) => ({ default: m.RemoteTab })))
 
 type View = 'servers' | 'remote' | 'alerts' | 'access' | 'settings'
 const VIEWS: View[] = ['servers', 'remote', 'alerts', 'access', 'settings']

@@ -1,7 +1,8 @@
 // Remote Gate's own tabs: Connect (everyone: the machines shared with you), Servers and Access (administrators), and the
 // server settings in Configuration. They reuse the platform's Infrastructure Center and Remote Access screens, and like
 // Monitoring and Configuration they start with their own bar (no title card), so the bars line up across tabs.
-import { lazy, Suspense, useState } from 'react'
+import { lazyLoad } from '@/lib/lazyLoad'
+import { Suspense, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { History, MonitorSmartphone } from 'lucide-react'
 import { Skeleton } from '@/components/ui/kit'
@@ -9,14 +10,14 @@ import { SubTabs, useSub } from '@/components/ui/SubTabs'
 import { infra, type ServerRow } from '@/features/infra/api'
 import { ServerDialog } from '@/features/infra/ServerDialog'
 
-const RemoteTab = lazy(() => import('@/features/remote/RemoteTab').then((m) => ({ default: m.RemoteTab })))
-const InfraCenter = lazy(() => import('@/features/infra/InfraCenter').then((m) => ({ default: m.InfraCenter })))
-const AccessView = lazy(() => import('@/features/infra/AccessView').then((m) => ({ default: m.AccessView })))
-const SettingsView = lazy(() => import('@/features/infra/InfraCenter').then((m) => ({ default: m.SettingsView })))
+const RemoteTab = lazyLoad(() => import('@/features/remote/RemoteTab').then((m) => ({ default: m.RemoteTab })))
+const InfraCenter = lazyLoad(() => import('@/features/infra/InfraCenter').then((m) => ({ default: m.InfraCenter })))
+const AccessView = lazyLoad(() => import('@/features/infra/AccessView').then((m) => ({ default: m.AccessView })))
+const SettingsView = lazyLoad(() => import('@/features/infra/InfraCenter').then((m) => ({ default: m.SettingsView })))
 
 const wait = <Skeleton rows={3} />
 
-const MyActivity = lazy(() => import('@/features/remote/MyActivity').then((m) => ({ default: m.MyActivity })))
+const MyActivity = lazyLoad(() => import('@/features/remote/MyActivity').then((m) => ({ default: m.MyActivity })))
 
 /** Connect: the machines shared with you, and your own sessions, refused attempts and actions (My activity). */
 export function ConnectTab() {
