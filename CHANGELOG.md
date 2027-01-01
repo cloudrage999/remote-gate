@@ -5,6 +5,13 @@ All notable changes to Remote Gate. Dates are release dates on `develop`. The fo
 ## Unreleased
 
 ### Added
+- GitHub Actions (`.github/`): CI on every push to `main` / `develop` and on pull requests (backend ruff and pytest with Redis; front end typecheck, lint, contrast checks and build; `bash -n` and shellcheck errors on every shell script; a vulnerability report of the Python and npm dependencies), a release workflow for `v*` tags (the same checks, then the source with the built front end and its SHA-256 on a GitHub release), Dependabot, issue templates and a pull request template.
+
+### Fixed
+- `ci/test-frontend.sh` typechecked nothing: `tsc --noEmit` on the root `tsconfig.json`, which only holds project references. It now checks `tsconfig.app.json`.
+- `testkit/env.sh` (and `testkit/e2e/product_suites.sh`) declare their shell, so shellcheck reads them.
+
+### Added
 - Several terminals in one session tab, like a tiling terminal (Tilix, Terminator): split a pane right or down (up to 8), drag the bars between panes, zoom one pane and back with the others still connected, close a pane, move between panes with Alt+Shift+arrows, open a pane on another server, and optionally type into several terminals at once (off by default, marked in red, each pane can be taken out). Each pane is an ordinary terminal session with its own access check and audit events.
 - The server refuses the API of a tab an administrator turned off for a person (403 `tab_off`); turning Connect off stops new terminals, files and desktops for that person. Before, the tab was only hidden.
 
