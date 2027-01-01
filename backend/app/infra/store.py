@@ -107,6 +107,25 @@ SCHEMA = [
     "CREATE INDEX IF NOT EXISTS remote_sessions_started ON remote_sessions (started_at DESC)",
     "CREATE INDEX IF NOT EXISTS remote_sessions_user ON remote_sessions (user_id, started_at DESC)",
     "CREATE INDEX IF NOT EXISTS remote_sessions_server ON remote_sessions (server_id, started_at DESC)",
+    # every attempt is a row: "ok" (opened), "denied" (refused before connecting: no grant, network, sessions off, ...),
+    # "failed" (the connection itself failed); end_reason says why it ended or was refused
+    "ALTER TABLE remote_sessions ADD COLUMN IF NOT EXISTS outcome VARCHAR(10) NOT NULL DEFAULT 'ok'",
+    "ALTER TABLE remote_sessions ADD COLUMN IF NOT EXISTS host VARCHAR(255) NOT NULL DEFAULT ''",
+    "CREATE INDEX IF NOT EXISTS remote_sessions_outcome ON remote_sessions (outcome, started_at DESC)",
+    # the command lines typed in remote terminals (infra/commands.py): a person's own history (Ctrl+Shift+R in the terminal) and,
+    # for administrators, everybody's. Lines typed at a password prompt are never stored.
+    """CREATE TABLE IF NOT EXISTS remote_commands (
+        id BIGSERIAL PRIMARY KEY,
+        session_id VARCHAR(32) NOT NULL DEFAULT '',
+        user_id INTEGER NULL,
+        username VARCHAR(64) NOT NULL DEFAULT '',
+        server_id INTEGER NULL,
+        server_name VARCHAR(80) NOT NULL DEFAULT '',
+        command TEXT NOT NULL,
+        edited BOOLEAN NOT NULL DEFAULT FALSE,
+        at TIMESTAMPTZ NOT NULL DEFAULT now())""",
+    "CREATE INDEX IF NOT EXISTS remote_commands_user ON remote_commands (user_id, at DESC)",
+    "CREATE INDEX IF NOT EXISTS remote_commands_at ON remote_commands (at DESC)",
 ]
 
 # Built-in alert rules (all servers), created once; an administrator edits or disables them.

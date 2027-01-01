@@ -3,7 +3,9 @@
 // Monitoring and Configuration they start with their own bar (no title card), so the bars line up across tabs.
 import { lazy, Suspense, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { History, MonitorSmartphone } from 'lucide-react'
 import { Skeleton } from '@/components/ui/kit'
+import { SubTabs, useSub } from '@/components/ui/SubTabs'
 import { infra, type ServerRow } from '@/features/infra/api'
 import { ServerDialog } from '@/features/infra/ServerDialog'
 
@@ -14,9 +16,18 @@ const SettingsView = lazy(() => import('@/features/infra/InfraCenter').then((m) 
 
 const wait = <Skeleton rows={3} />
 
+const MyActivity = lazy(() => import('@/features/remote/MyActivity').then((m) => ({ default: m.MyActivity })))
+
+/** Connect: the machines shared with you, and your own sessions, refused attempts and actions (My activity). */
 export function ConnectTab() {
+  const [view, setView] = useSub<'connect' | 'activity'>('gate-connect', ['connect', 'activity'], 'connect')
   return (
-    <Suspense fallback={wait}><RemoteTab embedded /></Suspense>
+    <SubTabs id="gate-connect" label="Connect views" value={view} onChange={setView}
+      tabs={[{ id: 'connect', label: 'Connect', icon: MonitorSmartphone }, { id: 'activity', label: 'My activity', icon: History }]}>
+      {/* the connect view stays mounted: open terminals and desktops keep running while My activity is shown */}
+      <div hidden={view !== 'connect'}><Suspense fallback={wait}><RemoteTab embedded /></Suspense></div>
+      {view === 'activity' && <Suspense fallback={wait}><MyActivity /></Suspense>}
+    </SubTabs>
   )
 }
 

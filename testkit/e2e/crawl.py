@@ -80,8 +80,28 @@ def main():
                         return
                     now = [t for t in pg.evaluate(SUBTABS_JS) if not t['id'].startswith('tab-')]
                     here = {t['id'] for t in now}
-                    for t in now:
+                    later = []            # a nested group seen at this level, gone after a sibling was opened: tried again below
+                    for t in now + [None]:
+                        if t is None:     # back to the first view of this level, then the nested tabs that were hidden
+                            if not later or not now:
+                                break
+                            try:
+                                pg.click(f'#{now[0]["id"]}', timeout=3000)
+                            except Exception:
+                                pass
+                            for t2 in later:
+                                visited.add(t2['id'])
+                                try:
+                                    pg.click(f'#{t2["id"]}', timeout=3000)
+                                except Exception as e:
+                                    report.append({'screen': f'{tab}/{t2["id"]}', 'problems': [f'cannot click: {e.__class__.__name__}']}); problems += 1
+                                    continue
+                                record(f'{tab}/{t2["id"]}')
+                            break
                         if t['id'] in visited or t['id'] in before:
+                            continue
+                        if not pg.locator(f'#{t["id"]}').is_visible():
+                            later.append(t)
                             continue
                         visited.add(t['id'])
                         try:

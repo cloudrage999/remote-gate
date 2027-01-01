@@ -10,6 +10,62 @@ import { BOLD, INV, Screen, UNDER, color, keyToSeq, type Cell } from './vt'
 export const FG = '#e6edf3', BG = '#0d1117'
 export const FONT = "'JetBrains Mono Variable', 'JetBrains Mono', 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace"
 const SIZE_KEY = 'remoteGate.terminalFontSize'
+interface Cmd { id: number; command: string; server_id: number | null; server_name: string; at: number; edited: boolean }
+/** Ctrl+Shift+R in a terminal: your own command lines from every remote terminal (this server's first), newest first; type to filter,
+ *  Enter (or a click) puts the command on the prompt without running it, Esc closes. */
+function HistorySearch({ serverId, onPick, onClose }: { serverId: number; onPick: (c: string) => void; onClose: () => void }) {
+  const [q, setQ] = useState('')
+  const [rows, setRows] = useState<Cmd[] | null>(null)
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    let live = true
+    const h = setTimeout(() => {
+      apiFetch<{ commands: Cmd[] }>(`/api/remote/commands?unique=true&limit=200${q ? `&q=${encodeURIComponent(q)}` : ''}`)
+        .then((r) => { if (live) { setRows([...r.commands.filter((c) => c.server_id === serverId), ...r.commands.filter((c) => c.server_id !== serverId)]); setI(0) } })
+        .catch(() => { if (live) setRows([]) })
+    }, 120)
+    return () => { live = false; clearTimeout(h) }
+  }, [q, serverId])
+  const list = rows ?? []
+  return (
+    <div className="absolute inset-x-6 top-4 z-30 rounded-xl border border-sky-500/50 bg-[#0b1220]/95 p-2 font-sans text-xs text-slate-100 shadow-2xl backdrop-blur" role="dialog" aria-label="Command history"
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Escape') { e.preventDefault(); onClose() }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); setI((v) => Math.min(list.length - 1, v + 1)) }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setI((v) => Math.max(0, v - 1)) }
+        else if (e.key === 'Enter' && list[i]) { e.preventDefault(); onPick(list[i].command) }
+      }}>
+      <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your commands (Esc closes, Enter puts it on the prompt)"
+        aria-label="Search your commands" className="w-full rounded-lg border border-slate-600 bg-slate-900 px-2 py-1.5 font-mono text-[12px] text-slate-100 outline-none focus:border-sky-500" />
+      <ul className="mt-1 max-h-64 overflow-auto" role="listbox" aria-label="Commands">
+        {rows === null ? <li className="px-2 py-2 text-slate-400">Reading your history…</li>
+          : list.length === 0 ? <li className="px-2 py-2 text-slate-400">{q ? 'No command matches.' : 'No command yet: the lines you type in remote terminals appear here.'}</li>
+          : list.map((c, k) => (
+            <li key={c.id} role="option" aria-selected={k === i}>
+              <button type="button" onMouseEnter={() => setI(k)} onClick={() => onPick(c.command)}
+                className={cn('flex w-full items-center gap-2 rounded-md px-2 py-1 text-start', k === i ? 'bg-sky-600/40' : 'hover:bg-slate-800')}>
+                <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{c.command}</span>
+                <span className="shrink-0 text-[10px] text-slate-400">{c.server_id === serverId ? 'this server' : c.server_name}{c.edited ? ' · edited' : ''}</span>
+              </button>
+            </li>))}
+      </ul>
+    </div>
+  )
+}
+
+/** The SSH terminal view: connects only when the person presses Connect, and closes when the view goes away. */
+/** Optional hooks for a terminal inside a split workspace (features/remote/TerminalWorkspace.tsx): `fill` fills its pane,
+ *  `compact` shortens the header to the server name, `route` receives what the person types or pastes instead of this
+ *  terminal sending it (synchronised input), `register` gets this terminal's sender while it is connected (null otherwise),
+ *  `onShortcut` sees every key first (return true when it handled it), `onFocusPane` is called when the terminal gets focus. */
+export interface TerminalHooks {
+  fill?: boolean; compact?: boolean; route?: (s: string) => void; register?: (send: ((s: string) => void) | null) => void
+  onShortcut?: (e: React.KeyboardEvent) => boolean; onFocusPane?: () => void
+  /** compact header: shown in place of the server's name (for example a server picker) */
+  nameSlot?: ReactNode
+}
+
 const readSize = () => { try { const n = Number(localStorage.getItem(SIZE_KEY)); return n >= 10 && n <= 22 ? n : 14 } catch { return 14 } }
 
 /** One terminal row: runs of same-styled cells as spans, at an exact pixel height (no hairline gaps between coloured rows). */
@@ -108,7 +164,7 @@ export function TerminalView({ serverId, serverName, remote = false, autoConnect
       scr.current = new Screen(scr.current.cols, scr.current.rows)
       fit()
       const { ticket } = remote
-        ? await apiFetch<{ ticket: string }>(`/api/remote/servers/${serverId}/ticket`, { method: 'POST', body: { protocol: 'ssh', width: Math.max(320, scr.current.cols * 9), height: Math.max(240, scr.current.rows * 18) } })   // the real size follows right after opening (resize); a small pane still gets a ticket
+        ? await apiFetch<{ ticket: string }>(`/api/remote/servers/${serverId}/ticket`, { method: 'POST', body: { protocol: 'ssh', width: Math.min(7680, Math.max(320, scr.current.cols * 9)), height: Math.min(4320, Math.max(240, scr.current.rows * 18)) } })   // the real size follows right after opening (resize); a small pane still gets a ticket
         : await apiFetch<{ ticket: string }>(`/api/infra/servers/${serverId}/terminal-ticket`, { method: 'POST' })
       if (my !== gen.current) return              // unmounted or reconnected while the ticket was on its way: open nothing
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
@@ -138,10 +194,12 @@ export function TerminalView({ serverId, serverName, remote = false, autoConnect
   const registerRef = useRef(register); registerRef.current = register
   useEffect(() => { registerRef.current?.(state === 'open' ? send : null) }, [state])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => registerRef.current?.(null), [])
+  const [histOpen, setHistOpen] = useState(false)
   const onKey = (e: React.KeyboardEvent) => {
     if (onShortcut?.(e)) { e.preventDefault(); e.stopPropagation(); return }
     if (state !== 'open') return
     e.stopPropagation()                                   // keys go to the shell, not to the app's shortcuts
+    if (remote && (e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'r') { e.preventDefault(); setHistOpen(true); return }   // your command history
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'C' || e.key === 'V')) return     // copy / paste shortcuts stay the browser's
     if (e.key === 'F11') { e.preventDefault(); void toggleFull(); return }
     if (e.shiftKey && (e.key === 'PageUp' || e.key === 'PageDown') && !scr.current.alt) {        // Shift+PgUp/PgDn: through the history
@@ -199,6 +257,7 @@ export function TerminalView({ serverId, serverName, remote = false, autoConnect
               <span aria-hidden className={cn('pointer-events-none absolute whitespace-pre text-center', focused ? 'terminal-cursor bg-[#7cc4ff] text-[#0d1117]' : 'outline outline-1 -outline-offset-1 outline-[#7cc4ff]')}
                 style={{ left: s.x * cell.w, top: s.y * cell.h, width: cell.w, height: cell.h, lineHeight: `${cell.h}px` }}>{focused ? under.ch : ''}</span>
             )}
+            {histOpen && <HistorySearch serverId={serverId} onPick={(c) => { setHistOpen(false); setBack(0); input(c); box.current?.focus() }} onClose={() => { setHistOpen(false); box.current?.focus() }} />}
             {hist > 0 && (
               <button type="button" onClick={() => { setBack(0); box.current?.focus() }}
                 className="absolute bottom-1 end-1 inline-flex items-center gap-1 rounded-full bg-sky-500/90 px-2.5 py-1 font-sans text-[11px] font-bold text-white shadow-lg hover:bg-sky-500">
