@@ -5,3 +5,4 @@ suite sessions-api     "$PY" testkit/sessions_check.py
 suite connect-ui       python3 testkit/e2e/connect_ui.py
 suite split-terminals  python3 testkit/e2e/split_terminal_ui.py
 suite sessions-ui      python3 testkit/e2e/sessions_ui.py
+suite command-history python3 testkit/e2e/command_history_ui.py
