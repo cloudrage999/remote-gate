@@ -4,9 +4,6 @@ All notable changes to Remote Gate. Dates are release dates on `develop`. The fo
 
 ## Unreleased (2027-01-01)
 
-### Fixed
-- **"Failed to fetch dynamically imported module" after an update**: a page opened before the server was updated asked for code files that no longer exist. Every part loaded on first use now goes through `lib/lazyLoad.ts`, which reloads the page once when that happens (never in a loop) and otherwise shows a "needs a page reload" box. The page is sent with `Cache-Control: no-cache` (backend and nginx, also as `/static/index.html`), the content-hashed code files as immutable. From Market Simulator.
-
 ### Added
 - **Refused attempts are kept**: a session or Files opening that is refused (no grant, outside the allowed networks, sessions off, host key not approved) is a row in the session history with the reason, and an audit entry. Sessions whose connection failed are marked failed.
 - **Connect › My activity**: your own sessions, refused attempts and file actions, with CSV export.
@@ -14,6 +11,7 @@ All notable changes to Remote Gate. Dates are release dates on `develop`. The fo
 - **Command history**: the command lines typed in remote terminals (never what is typed at a password prompt). In a terminal, **Ctrl+Shift+R** searches your own history and puts a command on the prompt without running it; **Sessions › Commands** shows everybody's, for administrators.
 
 ### Fixed
+- **"Failed to fetch dynamically imported module" after an update**: a page opened before the server was updated asked for code files that no longer exist. Every part loaded on first use now goes through `lib/lazyLoad.ts`, which reloads the page once when that happens (never in a loop) and otherwise shows a "needs a page reload" box. The page is sent with `Cache-Control: no-cache` (backend and nginx, also as `/static/index.html`), the content-hashed code files as immutable. From Market Simulator.
 - A terminal ticket is asked for a size inside what the server accepts (a very large window was refused).
 
 ### Changed (test kit)
